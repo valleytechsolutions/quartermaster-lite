@@ -129,3 +129,50 @@ def test_every_sample_screen_renders(tmp_path):
     shots = list(tmp_path.glob("*.png"))
     assert len(shots) > 60
     assert all(Image.open(p).size == (720, 720) for p in shots)
+
+
+def test_scaled_canvas_keeps_quartermaster_coordinates():
+    from qmlite import hidpi
+    from quartermaster.ui import gfx
+    c = hidpi.ScaledCanvas((320, 100))
+    assert c.image.size == (720, 225)
+    c.rect((10, 10, 19, 19), fill=(255, 0, 0))
+    assert c.image.getpixel((round(10 * hidpi.K) + 1, round(10 * hidpi.K) + 1))[0] > 200
+    face = gfx.font("ui", 10)
+    assert c.text_width("Wardrive", face) == gfx.Canvas().text_width("Wardrive", face)
+    c.text((5, 50), "Wardrive", face, gfx.TEXT)
+    box = c.image.crop((0, 100, 720, 160)).getbbox()
+    assert box is not None and box[2] - box[0] > 50
+
+
+def test_quartermaster_lays_out_on_the_tall_canvas():
+    from qmlite import hidpi
+    from quartermaster.ui import gfx
+    from quartermaster.ui.screens import settings
+    added = hidpi.stretch()
+    assert gfx.H == hidpi.TALL_H and gfx.CONTENT_BOTTOM == hidpi.TALL_H - gfx.FOOTER_H - 1
+    assert settings.Settings.VISIBLE > 7 and added
+
+
+def test_frames_are_quick(tmp_path):
+    """A frame of a busy screen takes a few milliseconds here; a CM5 is about three times slower."""
+    import time as clock
+    sys.path.insert(0, str(qmlite.VENDOR / "tools"))
+    import render_screens as qm
+    from qmlite.app import LiteApp
+    from quartermaster.alerts import tones
+    tones.find_player = lambda: None
+    qm.App = LiteApp
+    qm.old_logs(tmp_path)
+    app = qm.build(tmp_path)
+    try:
+        for keys in (("S",), ("ESC", "L"), ("ESC", "W")):
+            qm.press(app, *keys)
+            app.compose()
+            start = clock.perf_counter()
+            for _ in range(5):
+                picture = app.compose()
+            assert picture.size == (720, 720)
+            assert (clock.perf_counter() - start) / 5 < 0.05
+    finally:
+        app.shutdown()

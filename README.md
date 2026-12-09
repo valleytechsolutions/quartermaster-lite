@@ -20,8 +20,18 @@ It is light because it draws the way the CardputerZero does. Every frame is a Pi
 something changed and shown through SDL2. There is no Qt, no browser and no map engine, and it needs no desktop: it
 runs on the bare console, or full screen on the Pi desktop.
 
-> **Status: phase 1 preview.** Home and Wardrive have their own large layouts. Every other screen is the
-> CardputerZero's own screen, scaled up, until its layout is made. Nothing is missing, but some screens are small.
+> **Status: preview.** Nothing has been run on a HackberryPi yet.
+
+Home and Wardrive have large layouts of their own, made for a thumb. Every other screen is Quartermaster's own
+screen, laid out on a taller canvas so lists fill the square, and drawn at full resolution: every letter, line and
+icon is drawn at the HackberryPi's size, not enlarged from a small picture. A frame takes about 4 ms to draw on a
+desktop processor.
+
+<p align="center">
+  <img src="docs/screens/recon.png" width="240" alt="Recon: four flagged devices, a Flock camera first">
+  <img src="docs/screens/settings.png" width="240" alt="Settings: the Scanning section, with every setting and its value">
+  <img src="docs/screens/stats-wigle.png" width="240" alt="Stats: the WiGLE page with 48,211 Wi-Fi networks">
+</p>
 
 ## What you need
 
@@ -66,6 +76,7 @@ On the touch screen:
 | Touch turned into Quartermaster's keys | `qmlite/touch.py` |
 | The MAX17048 battery gauge on I2C bus 11 | `qmlite/battery.py` |
 | The radar boot animation | `qmlite/boot.py` |
+| Quartermaster's screens drawn sharp on a taller canvas | `qmlite/hidpi.py` |
 
 Run the tests with `python3 -m pytest -q`. `python3 tools/render_lite.py --out screenshots` draws every screen of
 Quartermaster's sample tour as Lite shows it.

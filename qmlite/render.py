@@ -192,11 +192,11 @@ class LiteUI:
 
     # --- screens -----------------------------------------------------------------------------------------------
 
-    def home(self, c, app, screen):
+    def home(self, c, app, screen, bottom=BODY_BOTTOM):
         cols, gap = 2, 12
         rows = (len(screen.TILES) + cols - 1) // cols
         tw = (self.size - 2 * PAD - gap * (cols - 1)) // cols
-        th = (BODY_BOTTOM - BODY_TOP - 2 * 12 - gap * (rows - 1)) // rows
+        th = (bottom - BODY_TOP - 2 * 12 - gap * (rows - 1)) // rows
         for i, (letter, label, icon) in enumerate(screen.TILES):
             x = PAD + (i % cols) * (tw + gap)
             y = BODY_TOP + 12 + (i // cols) * (th + gap)
@@ -205,15 +205,23 @@ class LiteUI:
             live = (label == "Wardrive" and app.wardriving) or (label == "Recon" and app.recon_running)
             c.rect((x, y, x + tw, y + th), fill=SURFACE_2 if selected else SURFACE,
                    outline=GOLD if selected else LINE, radius=16, width=3 if selected else 1)
-            size = 52 if icon == "node" else 40
-            icons.draw(c, "record" if live and label == "Wardrive" else icon, x + 18, y + 16, size,
-                       color if live else (GOLD if selected else TEXT))
+            compact = th < 128
+            size = 34 if compact else 40
+            ink = color if live else (GOLD if selected else TEXT)
+            name = "record" if live and label == "Wardrive" else icon
+            if compact:
+                icons.draw(c, name, x + 16, y + (th - size) // 2, size, ink)
+                left = x + 24 + icons.width(name, size)
+                c.text((left, y + th // 2 - 32), label, self.bold, TEXT, width=x + tw - 58 - left)
+                c.text((left, y + th // 2 + 4), text, self.small, color, width=x + tw - 16 - left)
+            else:
+                icons.draw(c, name, x + 18, y + 18, size, ink)
+                c.text((x + 18, y + th - 74), label, self.bold, TEXT, width=tw - 30)
+                c.text((x + 18, y + th - 40), text, self.small, color, width=tw - 30)
             cap = (x + tw - 50, y + 14, x + tw - 14, y + 50)
             c.rect(cap, fill=GOLD_INK if selected else BG, outline=GOLD if selected else LINE, radius=8)
             c.put(((cap[0] + cap[2]) / 2, (cap[1] + cap[3]) / 2), letter, self.monob, GOLD if selected else MUTED,
                   "mm")
-            c.text((x + 18, y + th - 74), label, self.bold, TEXT, width=tw - 30)
-            c.text((x + 18, y + th - 40), text, self.small, color, width=tw - 30)
             self.target((x, y, x + tw, y + th), letter)
 
     def wardrive(self, c, app, screen, bottom=BODY_BOTTOM):
@@ -295,10 +303,16 @@ class LiteUI:
             c.text_center(self.size // 2, y + 30, "Listening…", self.body, MUTED)
 
     def scaled(self, c, picture):
-        """The CardputerZero's own picture of the screen, without its status bar, as large as the body allows."""
-        content = picture.crop((0, STATUS_H + 1, W, H - FOOTER_H))
+        """Quartermaster's own picture of the screen, without its status bar and key row, which Lite draws itself."""
+        from quartermaster.ui import gfx
+        k = picture.width / gfx.W
+        content = picture.crop((0, round((STATUS_H + 1) * k), picture.width, round((gfx.H - FOOTER_H) * k)))
         room_w, room_h = self.size, BODY_BOTTOM - BODY_TOP
         scale = min(room_w / content.width, room_h / content.height)
+        if abs(scale - 1) < 0.02:
+            c.paste(content.crop((0, 0, min(content.width, room_w), min(content.height, room_h))),
+                    (max(0, (room_w - content.width) // 2), BODY_TOP))
+            return
         shown = content.resize((int(content.width * scale), int(content.height * scale)), Image.Resampling.LANCZOS)
         c.paste(shown, ((self.size - shown.width) // 2, BODY_TOP + (room_h - shown.height) // 2))
 
@@ -320,7 +334,7 @@ class LiteUI:
                     if title.isupper() else title)
         if not modal and self.native(screen, app):
             if isinstance(screen, screens.Home):
-                self.home(c, app, screen)
+                self.home(c, app, screen, BODY_BOTTOM - self.banner_height(c, app, banners))
             else:
                 self.wardrive(c, app, screen, BODY_BOTTOM - self.banner_height(c, app, banners))
             self.message(c, app, banners)
