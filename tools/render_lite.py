@@ -1,0 +1,68 @@
+#!/usr/bin/env python3
+"""Every screen of Quartermaster's own sample tour, as Lite draws it at 720x720:
+python3 tools/render_lite.py [--out screenshots] [--theme dark] [--only home,wardrive]
+
+It runs Quartermaster's tools/render_screens.py tour (the same sample wardrive, logs, Recon and aircraft) with Lite's
+App and LiteUI in place of the CardputerZero's, so the pictures show exactly what Lite shows for that state."""
+
+import argparse
+from pathlib import Path
+import sys
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+import qmlite  # noqa: E402
+
+qmlite.use_vendored()
+sys.path.insert(0, str(qmlite.VENDOR / "tools"))
+import render_screens as qm  # noqa: E402
+from qmlite import boot  # noqa: E402
+from qmlite.app import LiteApp  # noqa: E402
+from quartermaster.alerts import tones  # noqa: E402
+from quartermaster.ui import gfx  # noqa: E402
+
+
+def main():
+    tones.find_player = lambda: None
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--out", default=str(ROOT / "screenshots"))
+    parser.add_argument("--theme", default="dark", choices=sorted(gfx.THEMES))
+    parser.add_argument("--only", default="", help="comma-separated shot names to keep")
+    parser.add_argument("--boot", action="store_true", help="also write the boot animation frames")
+    args = parser.parse_args()
+    only = {name for name in args.only.split(",") if name}
+    out = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+    if args.boot:
+        for name, t in (("boot-1", 0.25), ("boot-2", 0.5), ("boot-3", 0.7), ("boot-4", 1.0)):
+            boot.frame(t).save(out / (name + ".png"))
+    root = Path(tempfile.mkdtemp(prefix="qmlite-shots-"))
+    qm.App = LiteApp
+    qm.old_logs(root)
+    app = qm.build(root, theme=args.theme)
+    count = [0]
+
+    class Done(Exception):
+        pass
+
+    def shot(name):
+        if only and name not in only:
+            return
+        qm.steady(app).save(out / (name + ".png"))
+        count[0] += 1
+        only.discard(name)
+        if args.only and not only:
+            raise Done()
+
+    try:
+        qm.tour(app, root, shot)
+    except Done:
+        pass
+    finally:
+        app.shutdown()
+    print("%d screenshots in %s" % (count[0], out))
+
+
+if __name__ == "__main__":
+    main()
