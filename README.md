@@ -1,0 +1,75 @@
+<h1 align="center">Quartermaster Lite</h1>
+
+<p align="center">
+  <b>Quartermaster for the HackberryPi CM5.</b><br>
+  Everything the CardputerZero's Quartermaster does, on a 4-inch 720×720 touch screen.
+</p>
+
+<p align="center">
+  <img src="docs/screens/boot.png" width="240" alt="Boot animation: a radar sweep that has locked on to three marks, over the name Quartermaster">
+  <img src="docs/screens/home.png" width="240" alt="Home: eight large tiles, Wardrive to Node, each with its key letter">
+  <img src="docs/screens/wardrive.png" width="240" alt="Wardrive: 412 Wi-Fi networks, 187 Bluetooth devices and 1,677 logged rows, with the latest devices below">
+</p>
+
+Quartermaster Lite runs the official [Quartermaster](https://github.com/valleytechsolutions/Quartermaster) unchanged:
+the same wardrive, Recon, Drive Alerts, fox hunt, WiGLE logs, wardrive reports, uploads to WiGLE, WDGWars and
+Wardrift, alert tones, aircraft, LoRa mesh, Listen, Stats and nodes. Lite adds only a screen layer made for the
+HackberryPi CM5: larger tiles and counters, touch, and the radar boot animation of Quartermaster Desktop.
+
+It is light because it draws the way the CardputerZero does. Every frame is a Pillow picture, drawn only when
+something changed and shown through SDL2. There is no Qt, no browser and no map engine, and it needs no desktop: it
+runs on the bare console, or full screen on the Pi desktop.
+
+> **Status: phase 1 preview.** Home and Wardrive have their own large layouts. Every other screen is the
+> CardputerZero's own screen, scaled up, until its layout is made. Nothing is missing, but some screens are small.
+
+## What you need
+
+- A HackberryPi CM5 with Raspberry Pi OS Bookworm or Trixie, 64-bit
+- A USB GPS, and any radios Quartermaster supports: USB Wi-Fi adapters, an RTL-SDR stick, a USB LoRa stick such as
+  the Elecrow MeshStick, ESP32 nodes
+
+## Install
+
+```sh
+git clone --recurse-submodules https://github.com/valleytechsolutions/quartermaster-lite
+cd quartermaster-lite
+sudo ./install.sh
+```
+
+Log out and back in once, so your user is in the new groups, then run `quartermaster-lite`.
+
+## Controls
+
+The keyboard works exactly as on the CardputerZero: **W** Wardrive, **R** Recon, **L** Logs, **A** Radio,
+**H** Hardware, **S** Settings, **T** Stats, **N** Node, **Space** starts and stops a wardrive, **Esc** goes back.
+
+On the touch screen:
+
+| Touch | Does |
+| --- | --- |
+| Tap a tile or a key at the bottom | Presses that key |
+| Drag up or down | Scrolls, one row at a time |
+| Swipe to the right | Back (Esc) |
+| Hold for a moment | The screen's actions (Tab) |
+| Tap an alert | Hides it (Del) |
+
+## How it is built
+
+`vendor/Quartermaster` is the official Quartermaster, pinned to a release tag (1.5.1 now). Lite never edits it.
+
+| Part | File |
+| --- | --- |
+| Starts Quartermaster with Lite's screen, input and battery | `qmlite/__main__.py` |
+| Builds each frame from Quartermaster's own screen state | `qmlite/app.py`, `qmlite/render.py` |
+| SDL2 screen, with `/dev/fb0` as the fallback | `qmlite/display.py` |
+| Touch turned into Quartermaster's keys | `qmlite/touch.py` |
+| The MAX17048 battery gauge on I2C bus 11 | `qmlite/battery.py` |
+| The radar boot animation | `qmlite/boot.py` |
+
+Run the tests with `python3 -m pytest -q`. `python3 tools/render_lite.py --out screenshots` draws every screen of
+Quartermaster's sample tour as Lite shows it.
+
+## License
+
+GPL-3.0, as Quartermaster. Quartermaster and Quartermaster Lite are made by Valleytech Solutions.
