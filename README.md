@@ -49,6 +49,16 @@ sudo ./install.sh
 
 Log out and back in once, so your user is in the new groups, then run `quartermaster-lite`.
 
+To have it start by itself, run the installer again with `--autostart`:
+
+| Command | Starts |
+| --- | --- |
+| `sudo ./install.sh --autostart console` | At power on, on the HackberryPi screen, in place of the console login (boot to the console: `sudo raspi-config nonint do_boot_behaviour B1`) |
+| `sudo ./install.sh --autostart desktop` | When the Pi desktop opens |
+| `sudo ./install.sh --autostart off` | Only when you run it |
+
+Running the installer again over a running Lite restarts it on the new copy once nothing is recording.
+
 ## Controls
 
 The keyboard works exactly as on the CardputerZero: **W** Wardrive, **R** Recon, **L** Logs, **A** Radio,
@@ -63,6 +73,24 @@ On the touch screen:
 | Swipe to the right | Back (Esc) |
 | Hold for a moment | The screen's actions (Tab) |
 | Tap an alert | Hides it (Del) |
+
+The trackpad of the Q20 and 9900 keyboards moves the selection: slide it up, down, left or right for the arrow
+keys, click it for Enter. In a window on the desktop, the mouse points and clicks like a finger instead.
+
+## Made for the CM5
+
+Lite keeps the CM5's cores for scanning. Measured on one core of a cloud server, a stand-in for a CM5 core (which is
+two to three times slower); nothing here has been timed on a HackberryPi yet:
+
+| | Before | Now |
+| --- | --- | --- |
+| A boot animation frame | 12 to 14 ms | 3 to 5.6 ms |
+| A frame that has not changed | sent to the screen | skipped |
+| A tap, waiting for the app to notice it | up to 50 ms | at once |
+
+A Quartermaster screen drawn sharp at 720x720 takes 3.2 to 5.3 ms. Screens redraw only as often as Quartermaster asks (four times a second while wardriving, once a second on most
+others). Ten seconds after start the loaded app is moved out of the garbage collector's way, which takes the
+small pauses out of lists and the radar.
 
 ## How it is built
 

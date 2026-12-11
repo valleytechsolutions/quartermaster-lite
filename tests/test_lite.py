@@ -176,3 +176,117 @@ def test_frames_are_quick(tmp_path):
             assert (clock.perf_counter() - start) / 5 < 0.05
     finally:
         app.shutdown()
+
+
+# --- HackberryPi CM5 tuning ---------------------------------------------------------------------------------------
+
+def wait_for(pointer, count, seconds=2):
+    deadline = time.monotonic() + seconds
+    events = []
+    while len(events) < count and time.monotonic() < deadline:
+        events += pointer.take()
+        time.sleep(0.02)
+    return events
+
+
+def test_full_screen_reads_fingers_and_the_trackpad():
+    pygame = pytest.importorskip("pygame")
+    screen = display.SdlDisplay(window=False)
+    try:
+        post = pygame.event.post
+        post(pygame.event.Event(pygame.FINGERDOWN, finger_id=7, touch_id=1, x=0.5, y=0.25, dx=0, dy=0, pressure=1))
+        # The same touch as a mouse event, and a second finger: both left out.
+        post(pygame.event.Event(pygame.MOUSEBUTTONDOWN, pos=(360, 180), button=1, touch=True))
+        post(pygame.event.Event(pygame.FINGERDOWN, finger_id=8, touch_id=1, x=0.9, y=0.9, dx=0, dy=0, pressure=1))
+        post(pygame.event.Event(pygame.FINGERUP, finger_id=7, touch_id=1, x=0.5, y=0.25, dx=0, dy=0, pressure=0))
+        # The trackpad: slid down, then clicked.
+        post(pygame.event.Event(pygame.MOUSEMOTION, pos=(0, 0), rel=(1, 45), buttons=(0, 0, 0), touch=False))
+        post(pygame.event.Event(pygame.MOUSEBUTTONDOWN, pos=(0, 0), button=1, touch=False))
+        events = wait_for(screen.pointer, 4)
+        assert [e[0] for e in events] == ["down", "up", "nav", "press"]
+        assert events[0][1:3] == (360, 180)
+        assert events[2][1:3] == (1, 45)
+    finally:
+        screen.close()
+
+
+def test_trackpad_moves_the_selection_and_clicks_it():
+    g = touch.Gestures()
+    assert taps(g, ("nav", 2, touch.NAV_STEP - 1, 0.0)) == []
+    assert taps(g, ("nav", 0, 2, 0.05)) == ["DOWN"]
+    assert taps(g, ("nav", 0, -2 * touch.NAV_STEP - 1, 0.1)) == ["UP", "UP"]
+    assert taps(g, ("nav", touch.NAV_STEP + 3, 4, 0.15)) == ["RIGHT"]
+    # A half step is forgotten once the trackpad rests.
+    assert taps(g, ("nav", 0, touch.NAV_STEP - 1, 0.2), ("nav", 0, 2, 0.2 + touch.NAV_IDLE + 0.1)) == []
+    assert taps(g, ("press", 0, 0, 1.0)) == ["ENTER"]
+
+
+def test_a_touch_wakes_the_input_loop_at_once():
+    class Keyboard:
+        devices = {}
+
+        def poll(self, timeout):
+            return []
+
+    pointer = display.Pointer()
+    try:
+        reader = touch.LiteInput(Keyboard(), pointer, touch.Gestures(lambda: [((0, 0, 720, 720), "ENTER")]))
+        pointer.put("down", 10, 10, time.monotonic())
+        pointer.put("up", 10, 10, time.monotonic())
+        start = time.perf_counter()
+        assert [k.name for k in reader.poll(5)] == ["ENTER"]
+        assert time.perf_counter() - start < 0.5
+        start = time.perf_counter()
+        assert reader.poll(0.1) == []
+        assert 0.05 < time.perf_counter() - start < 1
+    finally:
+        pointer.close()
+
+
+def test_the_same_picture_is_not_sent_twice():
+    pytest.importorskip("pygame")
+    screen = display.SdlDisplay(window=True)
+    try:
+        picture = Image.new("RGB", (720, 720), (4, 5, 6))
+        screen.show(picture)
+        first = screen._shown
+        screen.show(picture.copy())
+        assert screen._shown is first
+        screen.show(Image.new("RGB", (720, 720), (7, 8, 9)))
+        assert screen._shown is not first
+    finally:
+        screen.close()
+
+
+def test_boot_frames_fit_the_cm5():
+    boot.warm()
+    for t in (0.1, 0.5, 0.95):
+        boot.frame(t)
+    start = time.perf_counter()
+    for i in range(30):
+        boot.frame(i / 30)
+    # About 5 ms a frame here; a CM5 core is two to three times slower, still well inside a 33 ms frame.
+    assert (time.perf_counter() - start) / 30 < 0.015
+
+
+def test_memory_settles_after_start():
+    import gc
+    from qmlite import __main__ as entry
+    before = gc.get_threshold()
+    try:
+        entry.settle()
+        assert gc.get_threshold() == entry.GC_THRESHOLD
+        assert gc.get_freeze_count() > 0
+    finally:
+        gc.unfreeze()
+        gc.set_threshold(*before)
+
+
+def test_a_newer_install_restarts_as_lite(monkeypatch):
+    from qmlite import __main__ as entry
+    seen = {}
+    monkeypatch.setattr(os, "chdir", lambda path: seen.setdefault("dir", path))
+    monkeypatch.setattr(os, "execv", lambda exe, args: seen.setdefault("args", args))
+    entry.restart(["--no-splash"])
+    assert seen["args"][1:] == ["-m", "qmlite", "--no-splash"]
+    assert os.path.isdir(os.path.join(seen["dir"], "qmlite"))

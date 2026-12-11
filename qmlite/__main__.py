@@ -7,6 +7,7 @@ fuel gauge."""
 import argparse
 from contextlib import ExitStack
 from functools import partial
+import gc
 import os
 import signal
 import sys
@@ -15,6 +16,18 @@ import threading
 import qmlite
 
 qmlite.use_vendored()
+
+
+SETTLE_AFTER = 10.0  # s after the app starts
+GC_THRESHOLD = (5000, 20, 20)
+
+
+def settle():
+    """Once Quartermaster has loaded: what it made to start is kept out of the garbage collector's way, and the
+    collector runs less often. On the CM5 that takes the small pauses out of the radar and the lists."""
+    gc.collect()
+    gc.freeze()
+    gc.set_threshold(*GC_THRESHOLD)
 
 
 def main(argv=None):
@@ -88,8 +101,25 @@ def main(argv=None):
             stopped.set()
         for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
             signal.signal(sig, stop)
+        settling = threading.Timer(SETTLE_AFTER, settle)
+        settling.daemon = True
+        settling.start()
+        cleanup.callback(settling.cancel)
         app.run()
+    if isinstance(getattr(app, "restart_for", None), str):
+        restart(argv)
     return 0
+
+
+def restart(argv=None):
+    """A newer copy was installed over this one (the installer run again): start it in place of this process, as
+    Quartermaster does for itself, but as Lite. Only returns when that fails."""
+    args = [sys.executable, "-m", "qmlite"] + list(sys.argv[1:] if argv is None else argv)
+    try:
+        os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(qmlite.__file__))))
+        os.execv(sys.executable, args)
+    except OSError:
+        pass
 
 
 if __name__ == "__main__":

@@ -18,6 +18,7 @@ import threading
 from PIL import Image
 
 SIZE = 720
+NAV_WHEEL = 40  # trackpad pixels one notch of a mouse wheel counts as: one row
 FBIOGET_VSCREENINFO = 0x4600
 FBIOGET_FSCREENINFO = 0x4602
 
@@ -36,19 +37,44 @@ def fit(img, size=(SIZE, SIZE), fill=(0, 0, 0)):
 
 
 class Pointer:
-    """Touches and clicks as (kind, x, y, seconds), kind "down", "move" or "up", in the frame's own pixels."""
+    """Touches and clicks as (kind, x, y, seconds), kind "down", "move" or "up", in the frame's own pixels.
+
+    The trackpad of the HackberryPi's BlackBerry keyboard comes as kind "nav", x and y being how far it slid, and
+    "press" for its click. A mouse wheel comes as "nav" too.
+
+    `fd` becomes readable when something is waiting, so the input loop wakes for a touch at once instead of at its
+    next turn."""
 
     def __init__(self):
         self.events = deque(maxlen=256)
+        self.fd, self._wake = os.pipe()
+        os.set_blocking(self.fd, False)
+        os.set_blocking(self._wake, False)
 
     def put(self, kind, x, y, at):
         self.events.append((kind, x, y, at))
+        try:
+            os.write(self._wake, b"!")
+        except OSError:
+            pass  # Full: the loop is awake already.
 
     def take(self):
+        try:
+            while os.read(self.fd, 512):
+                pass
+        except OSError:
+            pass
         out = []
         while self.events:
             out.append(self.events.popleft())
         return out
+
+    def close(self):
+        for fd in (self.fd, self._wake):
+            try:
+                os.close(fd)
+            except OSError:
+                pass
 
 
 class SdlDisplay:
@@ -61,7 +87,8 @@ class SdlDisplay:
         self.width = self.height = size
         self.window = window
         self.pointer = Pointer()
-        self._frame, self._lock = None, threading.Lock()
+        self._frame, self._shown, self._lock = None, None, threading.Lock()
+        self._finger = None
         self._new, self._stop, self._ready = threading.Event(), threading.Event(), threading.Event()
         self.error = None
         self._thread = threading.Thread(target=self._run, daemon=True, name="sdl")
@@ -71,9 +98,12 @@ class SdlDisplay:
             raise OSError("SDL2 could not open the screen: %s" % self.error)
 
     def show(self, img):
-        picture = fit(img, (self.width, self.height)).convert("RGB")
+        picture = fit(img, (self.width, self.height))
+        data = (picture if picture.mode == "RGB" else picture.convert("RGB")).tobytes()
         with self._lock:
-            self._frame = picture.tobytes()
+            if data == self._shown:
+                return  # The same picture as on the screen: nothing to send.
+            self._frame = self._shown = data
         self._new.set()
 
     def _run(self):
@@ -94,18 +124,32 @@ class SdlDisplay:
         surface_size = screen.get_size()
         sx, sy = self.width / surface_size[0], self.height / surface_size[1]
         down = False
+        # Full screen, the pointer is hidden. Touches are read as fingers, and the mouse, which there is the
+        # BlackBerry keyboard's trackpad, moves the selection and clicks it. Relative mode keeps the hidden pointer
+        # from stopping at the screen's edge. In a window, a mouse points and clicks like a finger.
+        pad = not self.window
+        if pad:
+            try:
+                pygame.mouse.set_relative_mode(True)
+            except (AttributeError, pygame.error):
+                pass
         try:
             while not self._stop.is_set():
                 self._new.wait(0.01)
                 for event in pygame.event.get():
+                    if pad:
+                        self._pad_event(pygame, event, clock)
+                        continue
                     if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
                         down = True
                         self.pointer.put("down", event.pos[0] * sx, event.pos[1] * sy, clock())
                     elif event.type == pygame.MOUSEMOTION and down:
                         self.pointer.put("move", event.pos[0] * sx, event.pos[1] * sy, clock())
-                    elif event.type == pygame.MOUSEBUTTONUP and event.button == 1:
+                    elif event.type == pygame.MOUSEBUTTONUP and event.button == 1 and down:
                         down = False
                         self.pointer.put("up", event.pos[0] * sx, event.pos[1] * sy, clock())
+                    elif event.type == pygame.MOUSEWHEEL:
+                        self.pointer.put("nav", 0, -event.y * NAV_WHEEL, clock())
                 if not self._new.is_set():
                     continue
                 self._new.clear()
@@ -121,10 +165,36 @@ class SdlDisplay:
         finally:
             pygame.display.quit()
 
+    def _pad_event(self, pygame, event, clock):
+        """Full screen: the first finger on the glass, and the trackpad. Mouse events made from a touch are left
+        out, the finger events carry the same touch."""
+        kind = event.type
+        if kind in (pygame.FINGERDOWN, pygame.FINGERMOTION, pygame.FINGERUP):
+            if kind == pygame.FINGERDOWN and self._finger is None:
+                self._finger = event.finger_id
+                what = "down"
+            elif event.finger_id != self._finger:
+                return
+            elif kind == pygame.FINGERUP:
+                self._finger = None
+                what = "up"
+            else:
+                what = "move"
+            self.pointer.put(what, event.x * self.width, event.y * self.height, clock())
+        elif getattr(event, "touch", False):
+            return
+        elif kind == pygame.MOUSEBUTTONDOWN and event.button == 1:
+            self.pointer.put("press", 0, 0, clock())
+        elif kind == pygame.MOUSEMOTION:
+            self.pointer.put("nav", event.rel[0], event.rel[1], clock())
+        elif kind == pygame.MOUSEWHEEL:
+            self.pointer.put("nav", 0, -event.y * NAV_WHEEL, clock())
+
     def close(self):
         self._stop.set()
         self._new.set()
         self._thread.join(3)
+        self.pointer.close()
 
 
 class FramebufferDisplay:
@@ -197,7 +267,7 @@ class MemoryDisplay:
         self.frames += 1
 
     def close(self):
-        pass
+        self.pointer.close()
 
 
 def open_display(kind="auto", window=False):

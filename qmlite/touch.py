@@ -19,6 +19,8 @@ TAP_TIME = 0.6      # s
 ROW_STEP = 56       # px of drag for one UP or DOWN
 SWIPE_BACK = 200    # px to the right, with little up or down, for Esc
 LONG_PRESS = 0.7    # s held still for the screen's long press (its actions, Tab)
+NAV_STEP = 40       # trackpad pixels for one arrow key
+NAV_IDLE = 0.4      # s: a trackpad still for this long starts over, so a half-made step is not kept
 
 EVENT = struct.Struct("llHHi")
 EV_KEY, EV_ABS, EV_SYN = 1, 3, 0
@@ -40,6 +42,7 @@ class Gestures:
         self.last = None
         self.moved = 0
         self.long_sent = False
+        self.slid = [0.0, 0.0, 0.0]  # trackpad x, y, and when it last moved
 
     def hit(self, x, y):
         for (x0, y0, x1, y1), name in reversed(list(self.targets())):
@@ -47,8 +50,32 @@ class Gestures:
                 return name
         return None
 
+    def nav(self, dx, dy, at):
+        """The trackpad, slid: an arrow key each NAV_STEP along the way it mostly went."""
+        sx, sy, last = self.slid
+        if at - last > NAV_IDLE:
+            sx = sy = 0.0
+        sx, sy = sx + dx, sy + dy
+        out = []
+        if abs(sy) >= abs(sx):
+            while abs(sy) >= NAV_STEP:
+                out.append(key("DOWN" if sy > 0 else "UP"))
+                sy -= NAV_STEP if sy > 0 else -NAV_STEP
+            sx = 0.0
+        else:
+            while abs(sx) >= NAV_STEP:
+                out.append(key("RIGHT" if sx > 0 else "LEFT"))
+                sx -= NAV_STEP if sx > 0 else -NAV_STEP
+            sy = 0.0
+        self.slid = [sx, sy, at]
+        return out
+
     def feed(self, kind, x, y, at):
         out = []
+        if kind == "nav":
+            return self.nav(x, y, at)
+        if kind == "press":
+            return [key("ENTER")]
         if kind == "down":
             self.start, self.last, self.moved, self.long_sent = (x, y, at), (x, y), 0, False
             return out
@@ -189,12 +216,27 @@ class LiteInput:
         self.keyboard, self.pointer, self.gestures = keyboard, pointer, gestures
 
     def poll(self, timeout):
+        keys = self._touches()
+        if not keys and timeout > 0 and getattr(self.pointer, "fd", None) is not None and \
+                isinstance(getattr(self.keyboard, "devices", None), dict):
+            # Wait on the keyboards and the screen together, so a tap is answered as soon as a key is.
+            # A finger held down is looked at again within the long press time.
+            wait = min(timeout, 0.05) if self.gestures.start is not None else timeout
+            try:
+                select.select(list(self.keyboard.devices) + [self.pointer.fd], [], [], wait)
+            except (OSError, ValueError):
+                pass
+            keys = self._touches()
+            timeout = 0
+        keys += self.keyboard.poll(0 if keys else timeout)
+        return keys
+
+    def _touches(self):
         keys = []
         if self.pointer is not None:
             for event in self.pointer.take():
                 keys += self.gestures.feed(*event)
             keys += self.gestures.held(time.monotonic())
-        keys += self.keyboard.poll(0 if keys else timeout)
         return keys
 
     def flush(self):
