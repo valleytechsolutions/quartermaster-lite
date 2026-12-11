@@ -1,0 +1,28 @@
+[Unit]
+Description=Quartermaster Lite on the HackberryPi screen for %i
+Documentation=https://github.com/valleytechsolutions/quartermaster-lite
+After=systemd-user-sessions.service NetworkManager.service bluetooth.service quartermaster-radio.socket
+Wants=quartermaster-radio.socket
+# The app takes the first console, where the login prompt would be.
+Conflicts=getty@tty1.service
+After=getty@tty1.service
+
+[Service]
+User=%i
+PAMName=login
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVHangup=yes
+StandardInput=tty
+StandardOutput=journal
+StandardError=journal
+Environment=SDL_VIDEODRIVER=kmsdrm
+# Keep the console from blanking the screen and hide its cursor (the + runs it with the rights to do so).
+ExecStartPre=+-/bin/sh -c 'setterm --blank 0 --powerdown 0 --cursor off >/dev/tty1 </dev/tty1'
+ExecStart=/usr/bin/quartermaster-lite
+ExecStopPost=+-/bin/sh -c 'setterm --cursor on >/dev/tty1 </dev/tty1'
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

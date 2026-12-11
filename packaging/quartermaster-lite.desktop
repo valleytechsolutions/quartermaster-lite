@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Quartermaster Lite
+Comment=Wardrive, Recon and Sky on the HackberryPi CM5
+Exec=/usr/bin/quartermaster-lite
+Icon=/usr/lib/quartermaster-lite/qmlite/assets/icon.png
+Terminal=false
+Categories=Network;Utility;
