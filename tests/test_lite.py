@@ -13,7 +13,7 @@ from qmlite import battery, boot, display, render, touch
 def test_pinned_quartermaster_is_the_one_imported():
     import quartermaster
     assert str(qmlite.VENDOR) in quartermaster.__file__
-    assert quartermaster.__version__ == "1.5.1"
+    assert quartermaster.__version__ == "1.5.2"
 
 
 def test_fit_keeps_proportions():
@@ -112,7 +112,7 @@ def test_hint_keys_map_to_cardputer_keys():
         wardriving = False
     ui = render.LiteUI()
     names = [name for _, _, name in ui.hint_targets(App(), screens.Home())]
-    assert names == ["ENTER", "SPACE"]
+    assert names == ["ENTER", "SPACE", "ESC"]
 
     class Some(screens.Screen):
         def hints(self, app):

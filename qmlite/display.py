@@ -130,13 +130,25 @@ class SdlDisplay:
         pad = not self.window
         if pad:
             try:
-                pygame.mouse.set_relative_mode(True)
+                # Raspberry Pi OS ships pygame, where a hidden pointer and grab enable relative movement.
+                if hasattr(pygame.mouse, "set_relative_mode"):
+                    pygame.mouse.set_relative_mode(True)
+                else:
+                    pygame.event.set_grab(True)
             except (AttributeError, pygame.error):
                 pass
         try:
             while not self._stop.is_set():
                 self._new.wait(0.01)
                 for event in pygame.event.get():
+                    if event.type == pygame.KEYDOWN:
+                        name = pygame.key.name(event.key).upper().replace(" ", "")
+                        name = {"RETURN": "ENTER", "ESCAPE": "ESC", "[ENTER]": "ENTER"}.get(name, name)
+                        char = getattr(event, "unicode", "")
+                        if name in ("UP", "DOWN", "LEFT", "RIGHT", "ESC", "ENTER", "TAB", "HOME", "END",
+                                    "BACKSPACE", "DELETE", "PAGEUP", "PAGEDOWN", "SPACE") or char.isprintable() and char:
+                            self.pointer.put("key", name, char if char.isprintable() else "", clock())
+                        continue
                     if pad:
                         self._pad_event(pygame, event, clock)
                         continue

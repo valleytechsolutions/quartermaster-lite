@@ -1,7 +1,6 @@
 """Keys and touch, read together and handed to Quartermaster as the keys the CardputerZero sends.
 
-The HackberryPi's BlackBerry keyboard is an ordinary USB keyboard, so Quartermaster's own evdev reader takes it as it
-is: every letter shortcut works as on the Cardputer. Touch never needs logic of its own: a tap on something drawn
+SDL supplies key presses while the app has focus. The framebuffer fallback uses the Linux evdev reader. Touch never needs logic of its own: a tap on something drawn
 as a target is that target's key, a drag up or down is UP or DOWN once for each row it travels, and a swipe to the
 right is Esc, back.
 """
@@ -72,6 +71,8 @@ class Gestures:
 
     def feed(self, kind, x, y, at):
         out = []
+        if kind == "key":
+            return [Key(x, y)]
         if kind == "nav":
             return self.nav(x, y, at)
         if kind == "press":
@@ -218,17 +219,18 @@ class LiteInput:
     def poll(self, timeout):
         keys = self._touches()
         if not keys and timeout > 0 and getattr(self.pointer, "fd", None) is not None and \
-                isinstance(getattr(self.keyboard, "devices", None), dict):
+                (self.keyboard is None or isinstance(getattr(self.keyboard, "devices", None), dict)):
             # Wait on the keyboards and the screen together, so a tap is answered as soon as a key is.
             # A finger held down is looked at again within the long press time.
             wait = min(timeout, 0.05) if self.gestures.start is not None else timeout
             try:
-                select.select(list(self.keyboard.devices) + [self.pointer.fd], [], [], wait)
+                select.select(list(getattr(self.keyboard, "devices", {})) + [self.pointer.fd], [], [], wait)
             except (OSError, ValueError):
                 pass
             keys = self._touches()
             timeout = 0
-        keys += self.keyboard.poll(0 if keys else timeout)
+        if self.keyboard is not None:
+            keys += self.keyboard.poll(0 if keys else timeout)
         return keys
 
     def _touches(self):
@@ -245,10 +247,14 @@ class LiteInput:
             self.pointer.take()
 
     def close(self):
-        self.keyboard.close()
-        getattr(self.pointer, "close", lambda: None)()
+        if self.keyboard is not None:
+            self.keyboard.close()
+            # The SDL display owns and closes its own event pipe. Only evdev uses a separate touch reader.
+            getattr(self.pointer, "close", lambda: None)()
 
 
 def open_input(display, gestures):
-    pointer = display.pointer if display.pointer is not None else EvdevTouch()
-    return LiteInput(EvdevInput(), pointer, gestures)
+    # SDL delivers focused keyboard events. Reading evdev as well would double each keystroke.
+    if display.pointer is not None:
+        return LiteInput(None, display.pointer, gestures)
+    return LiteInput(EvdevInput(), EvdevTouch(), gestures)

@@ -13,7 +13,7 @@ Quartermaster's height and the constants made from it, and lets the lists show a
 from functools import lru_cache
 import math
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageFont
 
 from quartermaster.ui import gfx
 
@@ -211,9 +211,11 @@ def stretch(height=TALL_H, rows=ROW_HEIGHTS):
     if _STRETCHED.get("height") == height:
         return _STRETCHED["added"]
     # Every screen module, so that every list is found.
-    from quartermaster.ui import (app, biscuit_screen, fox_screen, jcmk_screen, listen_screens, lora_screens,  # noqa
-                                  node_screen, radio_screens, recon_screens, screens, sky_screens, stats_screen,
-                                  stick_screens)
+    from importlib import import_module
+    for name in ("app", "biscuit_screen", "jcmk_screen", "listen_screens", "lora_screens", "node_screen",
+                 "radio_screens", "screens", "sky_screens", "stats_screen", "stick_screens"):
+        import_module("quartermaster.ui." + name)
+    from quartermaster.ui import fox_screen, recon_screens
     from quartermaster.ui.screens import base
     old_h, old_bottom = gfx.H, gfx.CONTENT_BOTTOM
     extra = height - old_h

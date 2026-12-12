@@ -2,7 +2,7 @@
 
 <p align="center">
   <b>Quartermaster for the HackberryPi CM5.</b><br>
-  Everything the CardputerZero's Quartermaster does, on a 4-inch 720×720 touch screen.
+  A dedicated 720×720 interface for the HackberryPi CM5.
 </p>
 
 <p align="center">
@@ -20,7 +20,10 @@ It is light because it draws the way the CardputerZero does. Every frame is a Pi
 something changed and shown through SDL2. There is no Qt, no browser and no map engine, and it needs no desktop: it
 runs on the bare console, or full screen on the Pi desktop.
 
-> **Status: preview.** Nothing has been run on a HackberryPi yet.
+> **CM5 preview.** The display was tested in emulation. A physical HackberryPi boot is still pending.
+>
+> The CM5 desktop image opens Lite at login. The first boot uses Raspberry Pi OS setup. See the
+> [display and image notes](docs/cm5.md) before choosing a card. The source installer below is a separate route.
 
 Home and Wardrive have large layouts of their own, made for a thumb. Every other screen is Quartermaster's own
 screen, laid out on a taller canvas so lists fill the square, and drawn at full resolution: every letter, line and
@@ -79,22 +82,19 @@ keys, click it for Enter. In a window on the desktop, the mouse points and click
 
 ## Made for the CM5
 
-Lite keeps the CM5's cores for scanning. Measured on one core of a cloud server, a stand-in for a CM5 core (which is
-two to three times slower); nothing here has been timed on a HackberryPi yet:
+Home uses four columns so the trackpad, arrow keys and touch targets agree on which tile is above or below.
+The summary shows the current GPS and recording state. The fixed compass rose is decorative. It does not
+indicate the direction of travel. The artwork is cached per theme.
 
-| | Before | Now |
-| --- | --- | --- |
-| A boot animation frame | 12 to 14 ms | 3 to 5.6 ms |
-| A frame that has not changed | sent to the screen | skipped |
-| A tap, waiting for the app to notice it | up to 50 ms | at once |
+The drive screen keeps three totals in view with a band distribution and a recent activity list. The waiting
+screen explains why recording has not started. Both use the same GPS state and counters as Quartermaster.
 
-A Quartermaster screen drawn sharp at 720x720 takes 3.2 to 5.3 ms. Screens redraw only as often as Quartermaster asks (four times a second while wardriving, once a second on most
-others). Ten seconds after start the loaded app is moved out of the garbage collector's way, which takes the
-small pauses out of lists and the radar.
+On the desktop, SDL handles the focused window's keys and pointer. The framebuffer fallback uses Linux input
+devices. The display skips sending duplicate frames.
 
 ## How it is built
 
-`vendor/Quartermaster` is the official Quartermaster, pinned to a release tag (1.5.1 now). Lite never edits it.
+`vendor/Quartermaster` is pinned to [Quartermaster 1.5.2 at 2a44f63](https://github.com/valleytechsolutions/Quartermaster/commit/2a44f632630e21610cec29007b995c222c95806d). Lite keeps its own display code in this repository.
 
 | Part | File |
 | --- | --- |
