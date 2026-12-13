@@ -1,114 +1,63 @@
 <h1 align="center">Quartermaster Lite</h1>
 
 <p align="center">
-  <b>Quartermaster for the HackberryPi CM5.</b><br>
-  A dedicated 720×720 interface for the HackberryPi CM5.
+  <strong>A 720 × 720 interface for the HackberryPi CM5</strong><br>
+  <a href="docs/cm5.md">Install on HackberryPi</a> ·
+  <a href="docs/uconsole.md">Try on uConsole</a> ·
+  <a href="https://github.com/valleytechsolutions/quartermaster-lite/wiki">Wiki</a> ·
+  <a href="https://github.com/valleytechsolutions/quartermaster-lite/releases/tag/v0.1.0-cm5-preview.1">Preview 1 downloads</a>
 </p>
 
 <p align="center">
-  <img src="docs/screens/boot.png" width="240" alt="Boot animation: a radar sweep that has locked on to three marks, over the name Quartermaster">
-  <img src="docs/screens/home.png" width="240" alt="Home: eight large tiles, Wardrive to Node, each with its key letter">
-  <img src="docs/screens/wardrive.png" width="240" alt="Wardrive: 412 Wi-Fi networks, 187 Bluetooth devices and 1,677 logged rows, with the latest devices below">
+  <a href="docs/screens/boot.png"><img src="docs/screens/boot.png" width="31%" alt="Quartermaster Lite opening animation"></a>
+  <a href="docs/screens/home.png"><img src="docs/screens/home.png" width="31%" alt="Home with eight shortcuts and a status card"></a>
+  <a href="docs/screens/wardrive.png"><img src="docs/screens/wardrive.png" width="31%" alt="Session totals with a sample activity list"></a>
 </p>
 
-Quartermaster Lite runs the official [Quartermaster](https://github.com/valleytechsolutions/Quartermaster) unchanged:
-the same wardrive, Recon, Drive Alerts, fox hunt, WiGLE logs, wardrive reports, uploads to WiGLE, WDGWars and
-Wardrift, alert tones, aircraft, LoRa mesh, Listen, Stats and nodes. Lite adds only a screen layer made for the
-HackberryPi CM5: larger tiles and counters, touch, and the radar boot animation of Quartermaster Desktop.
+<p align="center"><a href="docs/gallery.md">View the screen gallery</a> · Rendered with sample data</p>
 
-It is light because it draws the way the CardputerZero does. Every frame is a Pillow picture, drawn only when
-something changed and shown through SDL2. There is no Qt, no browser and no map engine, and it needs no desktop: it
-runs on the bare console, or full screen on the Pi desktop.
+Lite brings the [Quartermaster](https://github.com/valleytechsolutions/Quartermaster) interface to a square handheld screen. Home shows eight keyboard shortcuts, GPS status and battery level at a glance. A dedicated session view keeps totals visible above recent activity. Text and icons are drawn at the panel's resolution.
 
-> **CM5 preview.** The display was tested in emulation. A physical HackberryPi boot is still pending.
->
-> The CM5 desktop image opens Lite at login. The first boot uses Raspberry Pi OS setup. See the
-> [display and image notes](docs/cm5.md) before choosing a card. The source installer below is a separate route.
+## Choose your installation
 
-Home and Wardrive have large layouts of their own, made for a thumb. Every other screen is Quartermaster's own
-screen, laid out on a taller canvas so lists fill the square, and drawn at full resolution: every letter, line and
-icon is drawn at the HackberryPi's size, not enlarged from a small picture. A frame takes about 4 ms to draw on a
-desktop processor.
+| Device | Recommended route | What changes |
+| --- | --- | --- |
+| **HackberryPi CM5** with a working 64-bit desktop | [Install the app](docs/cm5.md#install-the-desktop-app) | A separate preview folder and profile under your account |
+| **HackberryPi CM5 Lite** without eMMC | [Write the microSD image](docs/cm5.md#write-the-preview-image) | A spare card boots Raspberry Pi OS Desktop and opens Lite at login |
+| **ClockworkPi uConsole CM4** | [Try the desktop preview](docs/uconsole.md) | A square window on your existing 720p desktop |
+
+> **Preview 1** has passed startup checks in ARM64 emulation. Both handhelds still need [physical checks](https://github.com/valleytechsolutions/quartermaster-lite/wiki/Hardware-checks). The flashable image is specific to the HackberryPi CM5 Lite. Keep the original boot media. Writing an image erases the selected card.
+
+[Release files](https://github.com/valleytechsolutions/quartermaster-lite/releases/tag/v0.1.0-cm5-preview.1) · [SHA-256 checksums](https://github.com/valleytechsolutions/quartermaster-lite/releases/download/v0.1.0-cm5-preview.1/SHA256SUMS.txt) · [Troubleshooting](https://github.com/valleytechsolutions/quartermaster-lite/wiki/Troubleshooting)
+
+## Find your way around
+
+Use the arrows to move and **Enter** to open a tile. **S** opens Settings. **Esc** takes you back, then opens the quit dialog from Home. The compass is decorative. It stays fixed when the handheld moves.
 
 <p align="center">
-  <img src="docs/screens/recon.png" width="240" alt="Recon: four flagged devices, a Flock camera first">
-  <img src="docs/screens/settings.png" width="240" alt="Settings: the Scanning section, with every setting and its value">
-  <img src="docs/screens/stats-wigle.png" width="240" alt="Stats: the WiGLE page with 48,211 Wi-Fi networks">
+  <a href="docs/screens/home-light.png"><img src="docs/screens/home-light.png" width="31%" alt="Home in the light theme"></a>
+  <a href="docs/screens/settings.png"><img src="docs/screens/settings.png" width="31%" alt="Settings in the dark theme"></a>
+  <a href="docs/screens/settings-light.png"><img src="docs/screens/settings-light.png" width="31%" alt="Settings in the light theme"></a>
 </p>
 
-## What you need
+In full screen, tap a tile or use the trackpad to move the selection and click to open. In a window, use the pointer and click directly. See [Controls](https://github.com/valleytechsolutions/quartermaster-lite/wiki/Controls) for gestures and keyboard behavior.
 
-- A HackberryPi CM5 with Raspberry Pi OS Bookworm or Trixie, 64-bit
-- A USB GPS, and any radios Quartermaster supports: USB Wi-Fi adapters, an RTL-SDR stick, a USB LoRa stick such as
-  the Elecrow MeshStick, ESP32 nodes
+## Inside Lite
 
-## Install
+Lite uses Pillow for rendering and SDL for the desktop display. It skips duplicate frames and caches the compass artwork by theme. The display and input changes live in this repository. The CardputerZero and Waveshare interfaces remain separate.
 
-```sh
-git clone --recurse-submodules https://github.com/valleytechsolutions/quartermaster-lite
-cd quartermaster-lite
-sudo ./install.sh
-```
-
-Log out and back in once, so your user is in the new groups, then run `quartermaster-lite`.
-
-To have it start by itself, run the installer again with `--autostart`:
-
-| Command | Starts |
+| Component | Source |
 | --- | --- |
-| `sudo ./install.sh --autostart console` | At power on, on the HackberryPi screen, in place of the console login (boot to the console: `sudo raspi-config nonint do_boot_behaviour B1`) |
-| `sudo ./install.sh --autostart desktop` | When the Pi desktop opens |
-| `sudo ./install.sh --autostart off` | Only when you run it |
+| Startup and cleanup | [Entry point](qmlite/__main__.py) |
+| Home, status and screen layout | [Renderer](qmlite/render.py) · [Layout](qmlite/hidpi.py) · [Compass](qmlite/compass.py) |
+| Display and keyboard | [SDL and framebuffer](qmlite/display.py) · [Input and gestures](qmlite/touch.py) |
+| Power | [Battery fallback](qmlite/battery.py) |
+| Pinned core | [Quartermaster 1.5.2 at 2a44f63](https://github.com/valleytechsolutions/Quartermaster/commit/2a44f632630e21610cec29007b995c222c95806d) |
 
-Running the installer again over a running Lite restarts it on the new copy once nothing is recording.
+Developers can use a [recursive checkout](https://github.com/valleytechsolutions/quartermaster-lite/wiki/Development) for the tests and sample renderer. The application archive and the full development checkout contain different files.
 
-## Controls
+## Feedback
 
-The keyboard works exactly as on the CardputerZero: **W** Wardrive, **R** Recon, **L** Logs, **A** Radio,
-**H** Hardware, **S** Settings, **T** Stats, **N** Node, **Space** starts and stops a wardrive, **Esc** goes back.
+[Report a problem](https://github.com/valleytechsolutions/quartermaster-lite/issues) with your handheld, OS, installation method and the steps to reproduce it. Crop screenshots to the issue and remove personal data, location details and device identifiers.
 
-On the touch screen:
-
-| Touch | Does |
-| --- | --- |
-| Tap a tile or a key at the bottom | Presses that key |
-| Drag up or down | Scrolls, one row at a time |
-| Swipe to the right | Back (Esc) |
-| Hold for a moment | The screen's actions (Tab) |
-| Tap an alert | Hides it (Del) |
-
-The trackpad of the Q20 and 9900 keyboards moves the selection: slide it up, down, left or right for the arrow
-keys, click it for Enter. In a window on the desktop, the mouse points and clicks like a finger instead.
-
-## Made for the CM5
-
-Home uses four columns so the trackpad, arrow keys and touch targets agree on which tile is above or below.
-The summary shows the current GPS and recording state. The fixed compass rose is decorative. It does not
-indicate the direction of travel. The artwork is cached per theme.
-
-The drive screen keeps three totals in view with a band distribution and a recent activity list. The waiting
-screen explains why recording has not started. Both use the same GPS state and counters as Quartermaster.
-
-On the desktop, SDL handles the focused window's keys and pointer. The framebuffer fallback uses Linux input
-devices. The display skips sending duplicate frames.
-
-## How it is built
-
-`vendor/Quartermaster` is pinned to [Quartermaster 1.5.2 at 2a44f63](https://github.com/valleytechsolutions/Quartermaster/commit/2a44f632630e21610cec29007b995c222c95806d). Lite keeps its own display code in this repository.
-
-| Part | File |
-| --- | --- |
-| Starts Quartermaster with Lite's screen, input and battery | `qmlite/__main__.py` |
-| Builds each frame from Quartermaster's own screen state | `qmlite/app.py`, `qmlite/render.py` |
-| SDL2 screen, with `/dev/fb0` as the fallback | `qmlite/display.py` |
-| Touch turned into Quartermaster's keys | `qmlite/touch.py` |
-| The MAX17048 battery gauge on I2C bus 11 | `qmlite/battery.py` |
-| The radar boot animation | `qmlite/boot.py` |
-| Quartermaster's screens drawn sharp on a taller canvas | `qmlite/hidpi.py` |
-
-Run the tests with `python3 -m pytest -q`. `python3 tools/render_lite.py --out screenshots` draws every screen of
-Quartermaster's sample tour as Lite shows it.
-
-## License
-
-GPL-3.0, as Quartermaster. Quartermaster and Quartermaster Lite are made by Valleytech Solutions.
+Quartermaster Lite is made by Valleytech Solutions and distributed under [GPL-3.0](LICENSE).
