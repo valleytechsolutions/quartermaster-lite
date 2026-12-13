@@ -10,19 +10,19 @@ The Home screen has eight shortcuts. Tap one to open it; tap **Back** at the upp
 
 | Hardware | Package | Installation |
 | --- | --- | --- |
-| HackberryPi CM5 Lite with Q20 Classic and a spare microSD card | [Preview 3 image](https://github.com/valleytechsolutions/quartermaster-lite/releases/tag/v0.1.2-cm5-preview.3) | [Flash the dedicated image](docs/cm5.md) |
-| HackberryPi CM5 with a working 64-bit desktop | [Preview 2 desktop ZIP](https://github.com/valleytechsolutions/quartermaster-lite/releases/tag/v0.1.1-cm5-preview.2) | [Install on the desktop](docs/cm5.md#desktop-installation) |
-| ClockworkPi uConsole CM4 with a working 64-bit desktop | [Preview 2 desktop ZIP](https://github.com/valleytechsolutions/quartermaster-lite/releases/tag/v0.1.1-cm5-preview.2) | [Install on uConsole](docs/uconsole.md) |
+| HackberryPi CM5 Lite with Q20 Classic and a spare microSD card | [Published releases](https://github.com/valleytechsolutions/quartermaster-lite/releases) | [Dedicated image instructions](docs/cm5.md) |
+| HackberryPi CM5 with a working Debian, Raspberry Pi OS or Kali desktop | [0.1.4 candidate / PR #4](https://github.com/valleytechsolutions/quartermaster-lite/pull/4) | [Desktop .deb installation](docs/desktop.md) |
+| ClockworkPi uConsole CM4 with a working 64-bit desktop | Same desktop candidate | [Install on uConsole](docs/uconsole.md) |
 
-The Hackberry image is configured to boot into Quartermaster Lite and includes a local Terminal and Chromium in Settings. The desktop ZIP adds a menu and desktop shortcut without replacing the existing operating system. **The Hackberry image is specific to the CM5; do not flash it to a uConsole.**
+The Hackberry image is configured to boot into Quartermaster Lite and includes a local Terminal and Chromium in Settings. The desktop package adds an application menu entry and optional desktop shortcut without replacing the operating system. **The Hackberry image is specific to the CM5; do not flash it to a uConsole.**
 
-[Preview 3](docs/preview3.md) corrects the image's radio provisioning, enables supported USB LoRa radios, and adds direct list scrolling and native Settings, Radio, Hardware and Wi-Fi screens. Set your real radio country on screen, then join Wi-Fi from Settings. The desktop ZIP above remains Preview 2; it does not contain Preview 3's image provisioning.
+[Preview 3](docs/preview3.md) corrected radio provisioning and USB LoRa; [Preview 4](docs/preview4.md) addressed direct controls and speaker setup. The last public release checked on December 13, 2026 was Preview 2. Later local images and source commits are not automatically downloadable releases. Use only files actually attached to a release, or the matching successful CI artifact for the candidate.
 
 The image and desktop package include the full pinned Quartermaster core. GitHub's generated source archive contains a submodule pointer; use the release assets or clone with recursive submodules.
 
 ## Preview status
 
-[Preview 4 candidate](docs/preview4.md) adds direct alert switches, dialogs, touch tabs, separate pointer gestures, a compact Actions menu and internal Bluetooth speaker setup. It also repairs the dedicated image's ALSA-to-PipeWire routing. Existing saved notification choices are retained; fresh Lite configurations enable all notification categories. This work remains a candidate until its source and image checks complete; use only assets actually attached to a release.
+The 0.1.4 candidate retains the Preview 4 fixes and adds [Q20 controls](docs/q20-controls.md), cursor editing, keyboard focus, bounded pointer-event handling and desktop resizing. Native layouts avoid drawing an unused shared frame first. The Debian package includes dependencies, a separate radio helper, profile-preserving upgrades/removal and duplicate-instance protection. Existing saved notification choices are retained; fresh Lite configurations enable all notification categories.
 
 The image's installed files and application were exercised in ARM64 emulation. Packaging, application import, screen rendering, controls and desktop installation passed automated checks. A native boot on the HackberryPi, its display, Q20 keyboard and trackpad, speaker, battery, radios and sustained wardriving still need physical acceptance. Reception and throughput on a HackberryPi have not been measured. Keep your current boot media while testing this preview.
 

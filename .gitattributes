@@ -1,0 +1,3 @@
+*.sh text eol=lf
+packaging/desktop/* text eol=lf
+packaging/appliance/* text eol=lf

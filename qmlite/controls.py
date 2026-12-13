@@ -6,6 +6,7 @@ from quartermaster.ui.keys import Key
 from quartermaster.ui.screens import supported_alerts
 from quartermaster.ui.screens.dialogs import Confirm, Picker, TextInput
 from quartermaster.ui.recon_screens import AlertTypes, Categories
+from qmlite import editing
 
 NATIVE = (Confirm, TextInput, AlertTypes, Categories)
 
@@ -41,10 +42,12 @@ def render(ui, c, app, screen):
             left = 48 + i * (width + 12)
             button(ui, c, (left, 510, left + width, 570), label, confirm,
                    RED if i == 2 or i == 1 and screen.danger else GOLD if i else MUTED)
+            if screen.choice == i:
+                c.rect((left - 3, 507, left + width + 3, 573), outline=GOLD, radius=12)
     elif isinstance(screen, TextInput):
         c.text((26, 100), screen.title, ui.title, TEXT, width=668)
         c.rect((24, 156, 696, 224), fill=SURFACE, outline=GOLD, radius=12)
-        c.text((42, 190), screen.display_value()[-42:] + "│", ui.mono, TEXT, width=636, anchor="lm")
+        editing.field(ui, c, screen)
         for i, line in enumerate(c.wrap(screen.hint, 668, ui.small)[:3]):
             c.text((26, 244 + i * 25), line, ui.small, MUTED)
         if screen.picking:

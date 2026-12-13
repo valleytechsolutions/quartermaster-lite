@@ -1,13 +1,12 @@
-"""Quartermaster's App, unchanged but for how a frame is put together: the CardputerZero picture is made as always
-(so every screen keeps its state, banners and toasts exactly as Quartermaster keeps them), then LiteUI draws the
-720x720 frame from it."""
+"""Quartermaster lifecycle with Lite's native layouts and a shared-screen fallback."""
 
 from PIL import Image
 
 from quartermaster.ui import app as qm_app, icons, screens
 from quartermaster.ui.app import App
 
-from qmlite import appliance, audio, hidpi, utilities
+from qmlite import appliance, audio, controls, editing, hidpi, utilities
+from quartermaster.ui.screens.dialogs import Picker
 from qmlite.touch import LiteInput
 from qmlite.render import LiteUI
 
@@ -49,8 +48,7 @@ class LiteApp(App):
         self._shade = Image.new("RGBA", canvas.image.size, (0, 0, 0, 170))
         self._region_offered = False
         self._region_busy = False
-        if self.utilities is not None:
-            self.audio.reconnect(self)
+        self.audio.reconnect(self)
 
     def change(self, key, value):
         if key == "country" and (self.wardriving or self.recon_running or getattr(self, '_region_busy', False)):
@@ -61,6 +59,10 @@ class LiteApp(App):
             from qmlite import region
             if region.HELPER.is_file():
                 region.apply(self, value)
+
+    def push(self, screen):
+        editing.attach(screen)
+        return super().push(screen)
 
     def start_wardrive(self, *args, **kwargs):
         if self._audio_busy:
@@ -135,9 +137,24 @@ class LiteApp(App):
             self._region_offered = True
             if region.HELPER.is_file() and not self.cfg.get("country_set"):
                 from quartermaster.system.config import COUNTRIES
-                from quartermaster.ui.screens.dialogs import Picker
                 self.push(Picker("Your radio country", [(code, label, "") for code, label in COUNTRIES if code != "01"],
                                  self.cfg.get("country"), lambda code: self.change("country", code)))
+        top = self.screen
+        native_modal = isinstance(top, (Picker,) + controls.NATIVE)
+        if self.lite.native(top, self) and (not isinstance(top, screens.Modal) or native_modal):
+            # Native layouts do not use the shared frame. Preserve App.compose's banner
+            # bookkeeping, including the grace interval used by mute/dismiss keys.
+            if native_modal:
+                under = next(s for s in reversed(self.stack) if not isinstance(s, screens.Modal))
+                if isinstance(under, screens.Wardrive) and self.drive is not None:
+                    under.notices(self, self.drive.status())
+            shown = self.banners()
+            if shown:
+                self._banners, self._banners_gone, self._banners_on = shown, None, top
+            elif self._banners and self._banners_gone is None:
+                import time
+                self._banners_gone = time.monotonic()
+            return self.lite.render(self, None, shown)
         picture = super().compose()
         return self.lite.render(self, picture, self.banners())
 

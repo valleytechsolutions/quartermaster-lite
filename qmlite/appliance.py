@@ -34,13 +34,20 @@ class HandheldSettings(Settings):
         self.items.insert(3 if utilities else 1, network)
         self.items.insert(4 if utilities else 2, ("cm5_audio", "Speakers & audio", None,
                                                 "Pair the Hackberry Bluetooth speaker, check output and preview sounds."))
+        self.items.insert(5 if utilities else 3, ("cm5_controls", "Keyboard & touch", None,
+                                                 "Q20 pointer modes, touch navigation and text editing."))
 
     @staticmethod
     def value(app, key):
-        return "Open" if key in TOOLS or key == "cm5_audio" else Settings.value(app, key)
+        return "Open" if key in TOOLS or key in ("cm5_audio", "cm5_controls") else Settings.value(app, key)
 
     def handle(self, key, app):
         name = self.items[self.index][0]
+        if name == "cm5_controls" and key.name in ("ENTER", "SPACE", "LEFT", "RIGHT"):
+            if not key.repeat and key.name not in ("LEFT", "RIGHT"):
+                from qmlite.keyboard import Controls
+                app.push(Controls())
+            return True
         if name == "cm5_audio" and key.name in ("ENTER", "SPACE", "LEFT", "RIGHT"):
             if not key.repeat and key.name not in ("LEFT", "RIGHT"):
                 from qmlite.audio import Speakers

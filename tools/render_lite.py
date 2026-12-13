@@ -64,9 +64,10 @@ def main():
 
     try:
         from qmlite.audio import Speakers
+        from qmlite.keyboard import Controls
         from quartermaster.ui.recon_screens import AlertTypes, Categories
         from quartermaster.ui.screens.dialogs import Confirm, TextInput
-        for name, screen in (("alert-types", AlertTypes()), ("watch-list", Categories()),
+        for name, screen in (("controls", Controls()), ("alert-types", AlertTypes()), ("watch-list", Categories()),
                              ("speaker-setup", Speakers()),
                              ("confirmation", Confirm("Save this wardrive?", "Save the current log and stop recording.",
                                                       "Save & stop", lambda: None)),

@@ -4,7 +4,7 @@ import time
 
 from PIL import Image
 
-from qmlite import boot, compass, home_icons, controls, audio
+from qmlite import boot, compass, home_icons, controls, audio, keyboard
 from quartermaster.logbook.tracker import WIFI
 from quartermaster.ui import icons, radio_screens, recon_screens, screens
 from quartermaster.ui.screens import homewifi
@@ -43,6 +43,7 @@ class LiteUI:
         self.bindings = {}
         self.scroll = None
         self.callbacks = {}
+        self.focus = keyboard.Focus()
 
     # --- what the screen holds ---------------------------------------------------------------------------------
 
@@ -50,7 +51,7 @@ class LiteUI:
         """Whether this screen has a layout of its own here."""
         if isinstance(screen, screens.Home):
             return True
-        if isinstance(screen, (Settings, radio_screens.RadioMenu, homewifi.HomeWifi, screens.Hardware, Picker, audio.Speakers) + controls.NATIVE):
+        if isinstance(screen, (Settings, radio_screens.RadioMenu, homewifi.HomeWifi, screens.Hardware, Picker, audio.Speakers, keyboard.Controls) + controls.NATIVE):
             return True
         if isinstance(screen, screens.Wardrive):
             drive = app.drive
@@ -274,6 +275,7 @@ class LiteUI:
     def wardrive(self, c, app, screen, bottom=BODY_BOTTOM):
         drive = app.drive
         s = drive.status()
+        screen.notices(app, s)
         y = BODY_TOP + 14
         if s["waiting_for_fix"]:
             c.paste(compass.masthead(c), (20, y))
@@ -436,6 +438,8 @@ class LiteUI:
                 controls.render(self, c, app, screen)
             elif isinstance(screen, audio.Speakers):
                 audio.render(self, c, app, screen)
+            elif isinstance(screen, keyboard.Controls):
+                keyboard.render(self, c)
             else:
                 self.wardrive(c, app, screen, BODY_BOTTOM - self.banner_height(c, app, banners))
             self.message(c, app, banners)
@@ -452,6 +456,7 @@ class LiteUI:
             if not self.native(screen, app):
                 self.panel_targets(screen, app)
             # Secondary actions live in the header menu. The body controls activate directly.
+        self.focus.draw(self, c)
         return c.image
 
     def row_target(self, box, index, action="ENTER"):
@@ -643,6 +648,26 @@ class LiteUI:
     def translate(self, keys, app):
         """A touch selects the visible row. Keep Q20 letters out of the Cardputer arrow aliases."""
         for key in keys:
+            if key.name in ("F1", "MENU") and not app.screen.text_mode:
+                if not key.repeat:
+                    if key.name == "F1":
+                        app.push(keyboard.Controls())
+                    else:
+                        controls.actions(self, app, app.screen)
+                    app.dirty = True
+                continue
+            if key.name in ("TAB", "SHIFT+TAB") and not isinstance(app.screen, TextInput):
+                if self.view is app.screen and not key.repeat:
+                    self.focus.move(self, backwards=key.name == "SHIFT+TAB")
+                    app.dirty = True
+                continue
+            selected = self.focus.selected(self) if self.view is app.screen else None
+            if key.name == "ENTER" and selected and not isinstance(app.screen, TextInput):
+                if key.repeat:
+                    continue
+                key = Key(selected[1])
+            else:
+                self.focus.reset()
             if key.name in ("LIST_TOP", "LIST_ROWS"):
                 if self.view is not app.screen or self.scroll is None:
                     continue

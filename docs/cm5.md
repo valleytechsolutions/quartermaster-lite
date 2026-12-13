@@ -1,10 +1,10 @@
 # HackberryPi CM5 installation
 
-The dedicated Preview 3 image is for a **HackberryPi CM5 Lite without eMMC**, Q20 Classic keyboard and a spare microSD card. It contains Lite 0.1.2 and Quartermaster 1.5.2 with explicit USB-only LoRa support. The separate Preview 2 desktop package remains available for an already working 64-bit HackberryPi desktop; it does not contain the new image provisioning.
+The dedicated image profile is for a **HackberryPi CM5 Lite without eMMC**, Q20 Classic keyboard and a spare microSD card. The later local candidates include Quartermaster 1.5.2 with USB-only LoRa support. As checked on December 13, 2026, Preview 2 is the last public image release. Preview 3/4 source or local images are not public release downloads. Use only an image actually attached to the release you select.
 
 ## Dedicated microSD image
 
-1. Keep your working card and copy any drive logs you want to retain. Download `Quartermaster-Lite-CM5-Q20-preview3.img.xz` and `SHA256SUMS.txt` from [Preview 3](https://github.com/valleytechsolutions/quartermaster-lite/releases/tag/v0.1.2-cm5-preview.3). Compare the file's SHA-256 with the checksum file using `Get-FileHash -Algorithm SHA256` on Windows or `sha256sum` on Linux.
+1. Keep your working card and copy any drive logs you want to retain. Download the image and its matching `SHA256SUMS.txt` from [published releases](https://github.com/valleytechsolutions/quartermaster-lite/releases). Check its release notes: older images do not include later control and speaker fixes. Compare the file's SHA-256 with the checksum file using `Get-FileHash -Algorithm SHA256` on Windows or `sha256sum` on Linux.
 2. In [Raspberry Pi Imager](https://www.raspberrypi.com/documentation/computers/imager.html), choose **Use custom**, select the verified `.img.xz`, then select your spare card. Check its name and capacity: writing erases it. Let Imager verify the write.
 3. With the Hackberry powered off, insert the card. Set the Q20's left switch to the **internal Pi** position. Disconnect a Q20 programming cable from your laptop. Start the device. The image is configured to sign in locally and open Quartermaster Lite without a desktop setup wizard.
 4. On first launch, tap the country where you are operating. Open **Settings → Home Wi-Fi**, tap your network, type its password and press Enter. The connected status shows its IP address. No Tab key is needed. Country selection configures Linux Wi-Fi and the app's radio region; it cannot bypass adapter or regulatory channel restrictions.
@@ -25,20 +25,6 @@ The replacement image was mounted and its installed application checked in ARM64
 
 ## Desktop installation
 
-Use this route if your Hackberry already has a working 64-bit Raspberry Pi OS or Debian desktop. It preserves your OS, boot settings and existing Quartermaster profiles.
+For an existing Hackberry Debian, Raspberry Pi OS or Kali desktop, follow the [desktop package guide](desktop.md). The 0.1.4 candidate provides its runtime dependencies, icon, private radio helper and resizable window. It retains saved user profiles and does not replace the desktop or boot setup.
 
-1. Download `Quartermaster-Lite-0.1.1-desktop.zip` and `SHA256SUMS.txt` from [Preview 2](https://github.com/valleytechsolutions/quartermaster-lite/releases/tag/v0.1.1-cm5-preview.2). Check the ZIP's SHA-256.
-2. Extract the entire ZIP. Open a terminal in the extracted `Quartermaster-Lite` directory. Close any running Quartermaster window.
-3. Install dependencies and run the installer as your normal user:
-
-   ```sh
-   sudo apt update
-   sudo apt install python3 python3-pil python3-pygame python3-numpy python3-serial python3-dbus xdg-user-dirs
-   python3 install-desktop.py hackberry
-   ```
-
-4. Open **Quartermaster Lite** from the desktop icon or application menu. The desktop may ask you to allow launching the new shortcut. The app stores its own settings and drive data in `~/.local/state/quartermaster-lite`.
-
-The package needs ARM64 and Python 3.11 or newer. The desktop installer does not add automatic startup. Terminal and Chromium shortcuts inside Lite are specific to the dedicated image; use your desktop's applications on a normal install.
-
-For the uConsole, use its [separate installation guide](uconsole.md). Never flash the Hackberry image to a uConsole.
+Use the [Q20 guide](q20-controls.md) for keyboard layers, pointer modes and touch. For the uConsole, use its [separate installation guide](uconsole.md). Never flash the Hackberry image to a uConsole.

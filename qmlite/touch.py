@@ -88,8 +88,8 @@ class Gestures:
             self.drag_scroll = None
             self.bar_offset = None
             return []
-        if kind == "key":
-            return [Key(x, y)]
+        if kind in ("key", "repeat"):
+            return [Key(x, y, repeat=kind == "repeat")]
         if kind == "nav":
             return self.nav(x, y, at)
         if kind == "wheel":

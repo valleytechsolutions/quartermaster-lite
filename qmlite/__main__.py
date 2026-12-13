@@ -47,6 +47,8 @@ def main(argv=None):
         print("Quartermaster Lite %s (Quartermaster %s)" % (qmlite.__version__, engine))
         return 0
 
+    from qmlite import desktop
+    desktop.configure()
     from quartermaster.system import config, power
     from qmlite import battery, preferences
     battery.install(power)
@@ -54,6 +56,11 @@ def main(argv=None):
     if cfg.get("gps_source") == "/dev/ttyS0":
         cfg["gps_source"] = "auto"  # A setting carried over from a Cardputer's Cap / Grove connector.
     with ExitStack() as cleanup:
+        try:
+            cleanup.enter_context(desktop.Instance(config.PATH))
+        except desktop.AlreadyRunning as exc:
+            print(str(exc), file=sys.stderr)
+            return 3
         from qmlite.display import open_display
         from qmlite.render import LiteUI
         from qmlite.touch import Gestures, open_input
