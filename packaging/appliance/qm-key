@@ -1,0 +1,19 @@
+#!/bin/sh
+set -eu
+# Import only a single, unadorned OpenSSH public key from the local boot medium.
+src=/boot/firmware/quartermaster.pub
+dest=/etc/ssh/quartermaster-keys
+[ -f "$src" ] && [ ! -L "$src" ] && [ "$(stat -c '%s' "$src")" -le 16384 ] || exit 1
+umask 077
+tmp=$(mktemp "$dest/.incoming.XXXXXX")
+trap 'rm -f "$tmp"' EXIT
+tr -d '\r' < "$src" | awk '
+    NF == 0 {next}
+    $1 !~ /^(ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp(256|384|521))$/ || $2 !~ /^[a-zA-Z0-9+\/=]+$/ {bad=1; next}
+    {print $1, $2; n++}
+    END {if (bad || n != 1) exit 1}
+' > "$tmp"
+ssh-keygen -l -f "$tmp" >/dev/null
+chmod 0644 "$tmp"
+mv -f "$tmp" "$dest/pi"
+rm -f "$src"

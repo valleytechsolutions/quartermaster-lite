@@ -1,0 +1,18 @@
+[Unit]
+Description=Install the optional public login key for this device
+After=local-fs.target
+Before=ssh.service
+RequiresMountsFor=/boot/firmware
+ConditionPathExists=/boot/firmware/quartermaster.pub
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/libexec/qm-key
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=/etc/ssh/quartermaster-keys /boot/firmware
+PrivateTmp=yes
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target

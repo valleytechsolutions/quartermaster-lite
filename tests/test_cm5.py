@@ -68,3 +68,35 @@ def test_sdl_keyboard_event_is_delivered_once():
         reader.close()
     finally:
         screen.close()
+
+
+def test_unavailable_display_closes_input_fds(monkeypatch):
+    import os
+    captured = []
+
+    def unavailable(screen):
+        captured.extend([screen.pointer.fd, screen.pointer._wake])
+        screen.error = OSError("No monitor")
+        screen._ready.set()
+
+    monkeypatch.setattr(display.SdlDisplay, "_run", unavailable)
+    with pytest.raises(OSError, match="No monitor"):
+        display.SdlDisplay(window=True)
+    assert len(captured) == 2
+    for fd in captured:
+        with pytest.raises(OSError):
+            os.fstat(fd)
+
+
+def test_slow_display_cannot_report_success_without_a_window(monkeypatch):
+    cancelled = []
+
+    def blocked(screen):
+        if screen._stop.wait(2):
+            cancelled.append(True)
+
+    monkeypatch.setattr(display.SdlDisplay, "_run", blocked)
+    monkeypatch.setattr(display, "OPEN_TIMEOUT", .05)
+    with pytest.raises(TimeoutError):
+        display.SdlDisplay(window=True)
+    assert cancelled == [True]

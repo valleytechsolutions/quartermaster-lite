@@ -1,0 +1,25 @@
+QUARTERMASTER LITE  |  HACKBERRYPI CM5  |  Q20 CLASSIC
+
+Use a CM5 Lite without eMMC and a spare microSD card.
+Use the left keyboard switch to route the Q20 to the Pi. No Bluetooth pairing.
+Caps Lock off moves the pointer. Caps Lock on scrolls. Click to select.
+This image boots into Lite. No first-boot desktop wizard or virtual keyboard.
+Tap a tile to open it. Tap Back at top left to return.
+Settings > Terminal opens a local terminal. Type exit to return.
+Settings > Chromium opens a guest window. Close the browser to return.
+Alt+Tab switches windows. Quit restarts the dedicated session.
+
+The physical console account is pi. Its initial local password is pi.
+Change it immediately in Terminal with passwd. Keep this card physically secure.
+Set the Wi-Fi country in sudo raspi-config. Use nmtui to join your own network.
+To shut down cleanly after saving your work, run sudo systemctl poweroff.
+
+SSH is key-only. To connect at first boot, plug in Ethernet and copy one OpenSSH
+public key (such as id_ed25519.pub) onto this partition as quartermaster.pub
+before power-on. Never copy a private key. The file is consumed on boot.
+Use ssh pi@quartermaster.local or the address shown by hostname -I.
+Confirm the host fingerprint on the device before accepting it on your computer.
+SSH password login is disabled. You can add a key at a later boot instead.
+
+If Lite cannot start, use another local console or an enrolled SSH key.
+Save your work and shut down before changing cards.

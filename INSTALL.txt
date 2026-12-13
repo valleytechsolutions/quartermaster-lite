@@ -1,0 +1,45 @@
+QUARTERMASTER LITE 0.1.1   |   DESKTOP PREVIEW 2
+
+HackberryPi CM5 and ClockworkPi uConsole CM4
+Use your existing 64-bit Raspberry Pi OS or Debian Bookworm/Trixie desktop.
+Do not flash the HackberryPi image on the uConsole.
+The uConsole uses a square 720 x 720 app window. Auto-hide the desktop panel
+if it covers the lower edge.
+
+1. Extract the entire ZIP. Open a terminal inside the folder containing
+   install-desktop.py. Close any existing Quartermaster windows first.
+2. Install the dependencies if you don't already have them.
+
+   sudo apt update
+   sudo apt install python3 python3-pil python3-pygame python3-numpy python3-serial python3-dbus xdg-user-dirs
+
+3. Run ONE command as your normal user.
+
+   HackberryPi CM5
+   python3 install-desktop.py hackberry
+
+   ClockworkPi uConsole CM4
+   python3 install-desktop.py uconsole
+
+4. Open Quartermaster Lite from the desktop icon or application menu.
+   A desktop may ask you to allow launching the new shortcut. On desktops
+   with icons hidden, use the application menu. No autostart entry is added.
+   Terminal and Chromium shortcuts are exclusive to the dedicated image.
+
+On the Q20, set the left keyboard switch to the internal Pi position.
+No Bluetooth pairing is required. Leave Caps Lock off for pointer movement.
+Tap any Home tile directly. Back is at the top left, or use Esc or swipe
+right. The keyboard types normally in text fields. Use the arrow keys for
+directions. A desktop running the Raspberry Pi on-screen keyboard can turn
+it off under Preferences > Control Centre > Display.
+
+The installer keeps the program under the user data directory (normally
+~/.local/share/quartermaster-lite) and uses ~/.local/state/quartermaster-lite
+for settings and data. It leaves the Preview 1 profile and your other apps
+alone. Updating via this installer keeps the same Preview 2 data.
+To uninstall, close Lite, remove the Quartermaster Lite shortcuts from
+Desktop and ~/.local/share/applications, and remove its program directory.
+Keep the state folder until you have backed up all files you need.
+
+This is a preview. Board-specific hardware and audio still require testing.
+Both the interface and bundled Quartermaster core include their licenses.

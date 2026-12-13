@@ -1,0 +1,4 @@
+#!/bin/sh
+set -eu
+cd /opt/qm-panel
+exec /usr/bin/python3 -B -m qmlite "$@"

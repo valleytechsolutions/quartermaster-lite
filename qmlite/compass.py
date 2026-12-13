@@ -2,10 +2,40 @@
 
 from functools import lru_cache
 from math import cos, pi, sin
+from pathlib import Path
 
 from PIL import Image, ImageDraw
 
 from quartermaster.ui.gfx import BG, GOLD, MUTED, SURFACE, TEXT, font, mix
+
+
+CENTER = (548, 100)
+HALF = 95
+PERIOD = 12.0
+FRAME_INTERVAL = 1 / 12
+
+
+def mark_idle(canvas, left, top):
+    """Only a visible, unobstructed Home dial opts in to SDL updates."""
+    x, y = CENTER
+    canvas.image.info["idle_dial"] = (left + x - HALF, top + y - HALF, canvas.hue(GOLD))
+
+
+def glint(base, color, elapsed):
+    """Return a fresh dial inset. Keep the chart, compass points and logo fixed."""
+    tile = base.copy()
+    draw = ImageDraw.Draw(tile)
+    angle = 360 * (elapsed % PERIOD) / PERIOD - 90
+    radius = 91
+    bounds = (HALF - radius, HALF - radius, HALF + radius, HALF + radius)
+    for step in range(14):
+        start = angle - (14 - step) * 3
+        draw.arc(bounds, start, start + 3, mix(color, (42, 43, 41), (step + 1) / 14), width=2)
+    theta = angle * pi / 180
+    x, y = round(HALF + 90 * cos(theta)), round(HALF + 90 * sin(theta))
+    draw.ellipse((x - 3, y - 3, x + 3, y + 3), fill=color)
+    draw.ellipse((x - 1, y - 1, x + 1, y + 1), fill=(255, 251, 215))
+    return tile
 
 
 def masthead(c):
@@ -16,7 +46,7 @@ def masthead(c):
 def _rose(bg, surface, gold, text, muted):
     """Rasterize the chart once per palette, off the frequent redraw path."""
     w, h, scale = 680, 200, 3
-    paper = mix(muted, surface, .055)
+    paper = mix(bg, surface, .44)
     image = Image.new("RGB", (w * scale, h * scale), paper)
     d = ImageDraw.Draw(image)
 
@@ -30,7 +60,12 @@ def _rose(bg, surface, gold, text, muted):
         d.ellipse([xy(cx - radius, cy - radius), xy(cx + radius, cy + radius)],
                   fill=fill, outline=ink, width=round(weight * scale))
 
-    # Two sets of nested contours sweep behind a dark instrument dial.
+    # Chart grid and contour lines fade out gently behind the status text.
+    grid = mix(muted, paper, .095)
+    for u in range(23, w, 35):
+        line([(u, 0), (u, h)], grid, .6)
+    for v in range(10, h, 35):
+        line([(0, v), (w, v)], grid, .6)
     for cx, cy, aspect in ((332, -47, .63), (668, 222, .86), (403, 246, .67)):
         for i in range(1, 24):
             points = []
@@ -42,7 +77,11 @@ def _rose(bg, surface, gold, text, muted):
     fade = Image.new("L", (w * scale, 1))
     fade.putdata([round(255 * max(0, min(1, (445 - x / scale) / 220))) for x in range(w * scale)])
     image.paste(paper, (0, 0, w * scale, h * scale), fade.resize(image.size))
-    cx, cy = 548, 100
+    for x, y in ((338, 45), (408, 150), (443, 80), (653, 45), (653, 150)):
+        mark = mix(gold, paper, .58)
+        line([(x-3, y), (x+3, y)], mark, .85)
+        line([(x, y-3), (x, y+3)], mark, .85)
+    cx, cy = CENTER
     subdued, bright = mix(muted, paper, .52), mix(gold, paper, .66)
     ring(cx, cy, 93, subdued, mix(bg, surface, .4))
     ring(cx, cy, 89, bright)
@@ -67,7 +106,11 @@ def _rose(bg, surface, gold, text, muted):
         tip = polar(i, 49 if main else 37)
         for side, color in ((-1, gold if main else muted), (1, bright if main else subdued)):
             d.polygon([xy(cx, cy), xy(*tip), xy(*polar(i + side * 45, 12 if main else 8))], color)
-    ring(cx, cy, 8, gold, surface, 1.6)
-    ring(cx, cy, 3, text, text)
-    out = image.resize((w, h), Image.Resampling.LANCZOS)
-    return out
+    # The original spyglass is designed for dark backgrounds in both themes.
+    ground = (8, 14, 17)
+    ring(cx, cy, 29, bright, ground, 1.4)
+    ring(cx, cy, 26, (81, 68, 32), weight=.75)
+    with Image.open(Path(__file__).with_name("assets") / "icon.png") as source:
+        logo = source.convert("RGBA").resize((48 * scale, 48 * scale), Image.Resampling.LANCZOS)
+    image.paste(logo, xy(cx - 24, cy - 24), logo)
+    return image.resize((w, h), Image.Resampling.LANCZOS)

@@ -1,0 +1,2 @@
+#!/bin/sh
+# The session executable is supplied to labwc directly. No desktop or on-screen keyboard.
