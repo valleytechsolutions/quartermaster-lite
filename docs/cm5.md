@@ -1,14 +1,15 @@
 # HackberryPi CM5 installation
 
-Preview 2 supports two routes. The dedicated image is for a **HackberryPi CM5 Lite without eMMC**, Q20 Classic keyboard and a spare microSD card. The desktop package is for an already working 64-bit HackberryPi desktop. Both include Quartermaster Lite 0.1.1 and the full Quartermaster 1.5.2 core.
+The dedicated Preview 3 image is for a **HackberryPi CM5 Lite without eMMC**, Q20 Classic keyboard and a spare microSD card. It contains Lite 0.1.2 and Quartermaster 1.5.2 with explicit USB-only LoRa support. The separate Preview 2 desktop package remains available for an already working 64-bit HackberryPi desktop; it does not contain the new image provisioning.
 
 ## Dedicated microSD image
 
-1. Keep your working card. Download `Quartermaster-Lite-CM5-Q20-preview2.img.xz` and `SHA256SUMS.txt` from [Preview 2](https://github.com/valleytechsolutions/quartermaster-lite/releases/tag/v0.1.1-cm5-preview.2). Compare the file's SHA-256 with the checksum file using `Get-FileHash -Algorithm SHA256` on Windows or `sha256sum` on Linux.
+1. Keep your working card and copy any drive logs you want to retain. Download `Quartermaster-Lite-CM5-Q20-preview3.img.xz` and `SHA256SUMS.txt` from [Preview 3](https://github.com/valleytechsolutions/quartermaster-lite/releases/tag/v0.1.2-cm5-preview.3). Compare the file's SHA-256 with the checksum file using `Get-FileHash -Algorithm SHA256` on Windows or `sha256sum` on Linux.
 2. In [Raspberry Pi Imager](https://www.raspberrypi.com/documentation/computers/imager.html), choose **Use custom**, select the verified `.img.xz`, then select your spare card. Check its name and capacity: writing erases it. Let Imager verify the write.
 3. With the Hackberry powered off, insert the card. Set the Q20's left switch to the **internal Pi** position. Disconnect a Q20 programming cable from your laptop. Start the device. The image is configured to sign in locally and open Quartermaster Lite without a desktop setup wizard.
-4. The local console account is `pi` with initial password `pi`. Open **Settings → Terminal** and immediately run `passwd` to change it. In the terminal, use `sudo raspi-config` to set your Wi-Fi country and `nmtui` to join a network.
-5. Tap Home tiles, use the keyboard arrows and Enter, and test **Back** at the upper left. The Q20 keyboard types normally in fields. With Caps Lock off, the trackpad moves the pointer. Settings also has **Chromium**; close its window to return to Lite.
+4. On first launch, tap the country where you are operating. Open **Settings → Home Wi-Fi**, tap your network, type its password and press Enter. The connected status shows its IP address. No Tab key is needed. Country selection configures Linux Wi-Fi and the app's radio region; it cannot bypass adapter or regulatory channel restrictions.
+5. The local console account is `pi` with initial password `pi`. Open **Settings → Terminal** and run `passwd` to change it.
+6. Tap Home tiles and rows; swipe lists or drag the right-hand scrollbar. **Back** remains at the upper left. Keyboard arrows and Enter also work, and the Q20 types normally in fields. With Caps Lock off, the trackpad moves the pointer. Settings also has **Chromium**; close its window to return to Lite.
 
 The image is configured to start in Quartermaster Lite and has no full desktop session. An active drive still requires a valid GPS fix. To shut down after saving a drive, open Terminal and run `sudo systemctl poweroff`. Quit restarts the dedicated session. Keep your previous card for rollback.
 
@@ -20,7 +21,7 @@ SSH generates host keys on the device. The distributed image contains no Wi-Fi c
 
 ### First physical checks
 
-The image was mounted and its installed application checked in ARM64 emulation. A native HackberryPi boot remains untested. On the Hackberry, verify the 720 × 720 picture, all Q20 keys and trackpad actions, touchscreen Back, speaker volume, battery reading, GPS fix, Wi-Fi and Bluetooth collection, a saved drive, and shutdown. [Report failures](https://github.com/valleytechsolutions/quartermaster-lite/issues) with the exact step and device model. Avoid sharing live locations, device identifiers or credentials.
+The replacement image was mounted and its installed application checked in ARM64 emulation. Its physical acceptance is still pending. On the Hackberry, verify the 720 × 720 picture, all Q20 keys and trackpad actions, touchscreen Back and scrolling, speaker volume, battery reading, GPS fix, Wi-Fi and Bluetooth collection, a saved drive, and shutdown. Check actual 6 GHz reception with a compatible adapter and a known access point, and USB LoRa reception with a supported MeshStick or MeshToad. Radio → LoRa does not require the Cardputer cap. [Report failures](https://github.com/valleytechsolutions/quartermaster-lite/issues) with the exact step and device model. Avoid sharing live locations, device identifiers or credentials.
 
 ## Desktop installation
 

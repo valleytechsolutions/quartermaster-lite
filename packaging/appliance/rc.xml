@@ -1,6 +1,12 @@
 <?xml version="1.0"?>
 <labwc_config>
   <core><gap>0</gap><decoration>server</decoration></core>
+  <libinput>
+    <device category="default">
+      <accelProfile>flat</accelProfile>
+      <pointerSpeed>0.0</pointerSpeed>
+    </device>
+  </libinput>
   <keyboard>
     <keybind key="A-Tab"><action name="NextWindow"/></keybind>
     <keybind key="A-F4"><action name="Close"/></keybind>

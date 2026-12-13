@@ -45,6 +45,30 @@ class LiteApp(App):
             self.keyboard.translate = lambda keys: self.lite.translate(keys, self)
         canvas = hidpi.ScaledCanvas()
         self._shade = Image.new("RGBA", canvas.image.size, (0, 0, 0, 170))
+        self._region_offered = False
+        self._region_busy = False
+
+    def change(self, key, value):
+        if key == "country" and (self.wardriving or self.recon_running or getattr(self, '_region_busy', False)):
+            self.toast("Stop collection before changing the radio country.")
+            return
+        super().change(key, value)
+        if key == "country" and self.utilities is not None:
+            from qmlite import region
+            if region.HELPER.is_file():
+                region.apply(self, value)
+
+    def start_wardrive(self, *args, **kwargs):
+        if self._region_busy:
+            self.toast("Applying radio country. Please wait.")
+            return False
+        return super().start_wardrive(*args, **kwargs)
+
+    def start_recon(self):
+        if self._region_busy:
+            self.toast("Applying radio country. Please wait.")
+            return
+        return super().start_recon()
 
     def save_low(self, level):
         """Use the core's 5% timer and charging guard, then finish the current file."""
@@ -70,9 +94,10 @@ class LiteApp(App):
             self.toast("Battery %d%%. Stopped. No log." % level, qm_app.AMBER, 10)
 
     def open(self, name):
-        if self.utilities is not None and name == "Settings":
+        if name == "Settings":
             self.home()
-            self.push(appliance.HandheldSettings(diy=bool(self.square), updates=self.updates is not None))
+            self.push(appliance.HandheldSettings(utilities=self.utilities is not None,
+                                                updates=self.updates is not None))
             return
         return super().open(name)
 
@@ -86,6 +111,14 @@ class LiteApp(App):
                     import time
                     self.screen.started = time.monotonic()
             return self.lite.render(self, None, ())
+        if not self._region_offered and isinstance(self.screen, screens.Home) and self.utilities is not None:
+            from qmlite import region
+            self._region_offered = True
+            if region.HELPER.is_file() and not self.cfg.get("country_set"):
+                from quartermaster.system.config import COUNTRIES
+                from quartermaster.ui.screens.dialogs import Picker
+                self.push(Picker("Your radio country", [(code, label, "") for code, label in COUNTRIES if code != "01"],
+                                 self.cfg.get("country"), lambda code: self.change("country", code)))
         picture = super().compose()
         return self.lite.render(self, picture, self.banners())
 

@@ -6,7 +6,8 @@ from PIL import Image
 
 from qmlite import boot, compass, home_icons
 from quartermaster.logbook.tracker import WIFI
-from quartermaster.ui import recon_screens, screens
+from quartermaster.ui import icons, radio_screens, recon_screens, screens
+from quartermaster.ui.screens import homewifi
 from quartermaster.ui.gfx import (AMBER, BAND_COLOR, BG, CYAN, FAINT, FOOTER_H, GOLD, GOLD_INK, GREEN, LINE,
                                   MUTED, RED, STATUS_H, SURFACE, SURFACE_2, TEXT, Canvas, clock, font, mix, rssi_color)
 from quartermaster.ui.keys import Key
@@ -40,12 +41,15 @@ class LiteUI:
         self.targets = []
         self.view = None
         self.bindings = {}
+        self.scroll = None
 
     # --- what the screen holds ---------------------------------------------------------------------------------
 
     def native(self, screen, app):
         """Whether this screen has a layout of its own here."""
         if isinstance(screen, screens.Home):
+            return True
+        if isinstance(screen, (Settings, radio_screens.RadioMenu, homewifi.HomeWifi, screens.Hardware, Picker)):
             return True
         if isinstance(screen, screens.Wardrive):
             drive = app.drive
@@ -134,6 +138,10 @@ class LiteUI:
         c.rect((0, top, self.size, self.size), fill=SURFACE)
         c.line((0, top, self.size, top), fill=LINE)
         hints = [hint for hint in self.hint_targets(app, screen) if hint[2] != "ESC"]
+        if isinstance(screen, (Settings, radio_screens.RadioMenu, homewifi.HomeWifi, screens.Hardware, Picker)):
+            c.text_center(self.size // 2, top + 24, "Swipe to scroll · Tap a row" if not isinstance(screen, screens.Hardware)
+                          else "Swipe or drag the scrollbar", self.small, MUTED)
+            return
         if not hints:
             return
         gap, y0, y1 = 10, top + 9, self.size - 9
@@ -431,7 +439,7 @@ class LiteUI:
 
     def render(self, app, picture, banners):
         """The whole frame. `picture` is what the CardputerZero would show now, modal and banners included."""
-        self.targets, self.bindings = [], {}
+        self.targets, self.bindings, self.scroll = [], {}, None
         screen = self.view = app.screen
         if isinstance(screen, screens.Splash):
             started = screen.started
@@ -440,21 +448,164 @@ class LiteUI:
         c = Canvas((self.size, self.size))
         under = next(s for s in reversed(app.stack) if not isinstance(s, screens.Modal))
         modal = screen is not under
-        title = getattr(under, "short_title", "") or under.title or "Quartermaster"
-        self.header(c, app, "Quartermaster" if isinstance(under, screens.Home) else title.title()
+        title = screen.title if isinstance(screen, Picker) else getattr(under, "short_title", "") or under.title or "Quartermaster"
+        self.header(c, app, "Quartermaster" if isinstance(screen, screens.Home) else title.title()
                     if title.isupper() else title, back=modal or not isinstance(screen, screens.Home))
-        if not modal and self.native(screen, app):
+        if self.native(screen, app) and (not modal or isinstance(screen, Picker)):
             if isinstance(screen, screens.Home):
                 self.home(c, app, screen, self.size)
+            elif isinstance(screen, Picker):
+                self.picker(c, screen)
+            elif isinstance(screen, Settings):
+                self.settings(c, app, screen)
+            elif isinstance(screen, radio_screens.RadioMenu):
+                self.radios(c, app, screen)
+            elif isinstance(screen, homewifi.HomeWifi):
+                self.networks(c, app, screen)
+            elif isinstance(screen, screens.Hardware):
+                self.hardware(c, app, screen)
             else:
                 self.wardrive(c, app, screen, BODY_BOTTOM - self.banner_height(c, app, banners))
             self.message(c, app, banners)
         else:
             self.scaled(c, picture)
+            info = picture.info.get("list_scroll")
+            if info and info[0] is screen:
+                _, count, visible, x, y0, y1 = info
+                k = self.size / 320
+                top = BODY_TOP + round(y0 * k) - round((STATUS_H + 1) * k)
+                bottom = min(BODY_BOTTOM - 4, BODY_TOP + round(y1 * k) - round((STATUS_H + 1) * k))
+                self.scrollbar(c, screen, count, visible, top, bottom)
         if not isinstance(screen, screens.Home):
-            self.panel_targets(screen, app)
+            if not self.native(screen, app):
+                self.panel_targets(screen, app)
             self.footer(c, app, screen)
         return c.image
+
+    def row_target(self, box, index, action="ENTER"):
+        name = "TAP_%d" % len(self.bindings)
+        self.bindings[name] = ("index", index, action)
+        self.target(box, name)
+
+    def picker(self, c, screen):
+        screen.VISIBLE = 10
+        screen.clamp(len(screen.options), screen.VISIBLE)
+        for row, (_, label, detail) in enumerate(screen.options[screen.top:screen.top + screen.VISIBLE]):
+            y = 120 + row * 50
+            selected = screen.index == screen.top + row
+            c.rect((18, y, self.size - 42, y + 44), fill=SURFACE_2 if selected else SURFACE,
+                   outline=GOLD if selected else LINE, radius=8)
+            c.text((30, y + 11), label, self.small, TEXT, width=500)
+            if detail:
+                c.text((self.size - 60, y + 12), detail, self.tiny, MUTED, width=130, anchor="ra")
+            self.row_target((18, y, self.size - 42, y + 44), screen.top + row)
+        self.scrollbar(c, screen, len(screen.options), screen.VISIBLE, 120, 620)
+
+    def scrollbar(self, c, screen, count, visible, top, bottom):
+        if count <= visible or bottom <= top:
+            return
+        left, right = self.size - 35, self.size - 5
+        height = max(36, (bottom - top) * visible / count)
+        y = top + (bottom - top - height) * screen.top / max(1, count - visible)
+        c.rect((self.size - 18, top, self.size - 11, bottom), fill=LINE, radius=3)
+        c.rect((self.size - 23, round(y), self.size - 6, round(y + height)), fill=GOLD, radius=7)
+        self.scroll = {"box": (left, top, right, bottom), "thumb": (y, height),
+                       "count": count, "visible": visible, "top": screen.top,
+                       "row": (bottom - top) / visible}
+
+    def settings(self, c, app, screen):
+        screen.VISIBLE = 9
+        screen.skip_headers(1)
+        screen.clamp(len(screen.items), screen.VISIBLE)
+        top, row = 80, 52
+        for offset, (name, label, choices, _) in enumerate(screen.items[screen.top:screen.top + screen.VISIBLE]):
+            y = top + offset * row
+            selected = screen.top + offset == screen.index
+            if name is None:
+                c.text((24, y + 20), label, self.small, GOLD)
+                continue
+            c.rect((16, y, self.size - 42, y + row - 6), fill=SURFACE_2 if selected else SURFACE,
+                   outline=GOLD if selected else LINE, radius=9)
+            c.text((29, y + 12), label, self.small, TEXT, width=380)
+            c.text((self.size - 62, y + 12), screen.value(app, name), self.small, GOLD, width=210, anchor="ra")
+            self.row_target((16, y, self.size - 42, y + row - 6), screen.top + offset)
+        self.scrollbar(c, screen, len(screen.items), screen.VISIBLE, top, top + row * screen.VISIBLE)
+        key, _, _, help_line = screen.items[screen.index]
+        locked = screen.locked(app, key)
+        detail = "Stop %s to change this setting." % locked if locked else screen.helper_words(app, key) or help_line
+        for i, line in enumerate(c.wrap(detail, self.size - 52, self.small)[:3]):
+            c.text((24, 568 + i * 23), line, self.small, AMBER if locked else MUTED)
+
+    def radios(self, c, app, screen):
+        shown = radio_screens.entries(app)
+        screen.clamp(len(shown), len(shown))
+        descriptions = {"aircraft": "ADS-B aircraft · compatible RTL-SDR USB receiver",
+                        "lora": "Meshtastic & MeshCore · supported USB LoRa radio",
+                        "listen": "Receive audio · compatible RTL-SDR USB receiver",
+                        "stick": "Receiver details, availability and health check"}
+        for i, (key, label, icon, _) in enumerate(shown):
+            y = 84 + i * 128
+            selected = i == screen.index
+            c.rect((18, y, self.size - 18, y + 112), fill=SURFACE_2 if selected else SURFACE,
+                   outline=GOLD if selected else LINE, radius=14)
+            icons.draw(c, icon, 35, y + 25, 38, GOLD if selected else TEXT)
+            c.text((95, y + 17), label, self.bold, TEXT)
+            state, color = radio_screens.value(app, key)
+            c.text_right(self.size - 38, y + 22, state, self.small, color)
+            c.text((95, y + 65), descriptions[key], self.small, MUTED, width=565)
+            self.row_target((18, y, self.size - 18, y + 112), i)
+
+    def networks(self, c, app, screen):
+        service = screen.service(app)
+        service.refresh()
+        listed = homewifi.rows(service.view)
+        screen.VISIBLE = 7
+        screen.clamp(len(listed), screen.VISIBLE)
+        line, color = homewifi.status_line(service.view, service.busy)
+        c.text((24, 82), line, self.small, color, width=self.size - 48)
+        for offset, (kind, ssid, network, saved) in enumerate(listed[screen.top:screen.top + screen.VISIBLE]):
+            y = 122 + offset * 64
+            selected = screen.index == screen.top + offset
+            c.rect((16, y, self.size - 42, y + 57), fill=SURFACE_2 if selected else SURFACE,
+                   outline=GOLD if selected else LINE, radius=10)
+            words, color = homewifi.row_words(kind, network, saved, service.view.get("status"))
+            c.text((28, y + 8), ssid, self.small, TEXT, width=460)
+            c.text((28, y + 33), words or "Enter a network name", self.tiny, color)
+            self.row_target((16, y, self.size - 42, y + 57), screen.top + offset)
+            if saved is not None and saved.get("ours"):
+                c.rect((570, y + 7, 665, y + 50), fill=SURFACE_2, outline=LINE, radius=8)
+                c.put((618, y + 29), "Forget", self.small, MUTED, "mm")
+                self.row_target((570, y + 7, 665, y + 50), screen.top + offset, "D")
+        self.scrollbar(c, screen, len(listed), screen.VISIBLE, 122, 570)
+        note = screen.why_not(app)
+        if service.view.get("allowed") is False:
+            note = "Wi-Fi permission unavailable. Check NetworkManager from Settings → Terminal."
+        for i, line in enumerate(c.wrap(note or "Tap a network to join. Type its password and press Enter.",
+                                        self.size - 48, self.small)[:2]):
+            c.text((24, 589 + i * 24), line, self.small, MUTED)
+
+    def hardware(self, c, app, screen):
+        cards = screen.cards(app)
+        for card in cards:
+            if card.get("tag") == "LORA" and not getattr(app.cap, "cardputer", True):
+                card["title"] = "%s for mesh nodes" % app.cap.label
+                if not app.cap.found and "cap" in card.get("detail", "").lower():
+                    card["detail"] = "Connect a supported USB LoRa radio."
+        screen.VISIBLE = 4
+        screen.top = max(0, min(screen.top, len(cards) - screen.VISIBLE))
+        for i, card in enumerate(cards[screen.top:screen.top + screen.VISIBLE]):
+            y = 82 + i * 134
+            color = card.get("color", GOLD)
+            c.rect((16, y, self.size - 42, y + 122), fill=SURFACE, outline=card.get("edge", LINE), radius=12)
+            c.text((30, y + 10), card.get("tag", ""), self.tiny, color)
+            c.text_right(self.size - 60, y + 10, card.get("right", ""), self.tiny, MUTED)
+            c.text((30, y + 35), card.get("title", ""), self.bold, TEXT, width=self.size - 100)
+            detail = card.get("detail", "")
+            if card.get("bands"):
+                detail = " / ".join(card["bands"]) + " GHz available" + (" · " + detail if detail else "")
+            for j, line in enumerate(c.wrap(detail, self.size - 105, self.small)[:2]):
+                c.text((30, y + 71 + 23 * j), line, self.small, card.get("detail_color", MUTED))
+        self.scrollbar(c, screen, len(cards), screen.VISIBLE, 82, 618)
 
     def panel_targets(self, screen, app):
         """Project the core's rows and dialogs through the same crop as scaled()."""
@@ -493,6 +644,26 @@ class LiteUI:
     def translate(self, keys, app):
         """A touch selects the visible row. Keep Q20 letters out of the Cardputer arrow aliases."""
         for key in keys:
+            if key.name in ("LIST_TOP", "LIST_ROWS"):
+                if self.view is not app.screen or self.scroll is None:
+                    continue
+                info = self.scroll
+                screen = self.view
+                maximum = max(0, info["count"] - info["visible"])
+                top = int(key.char) + (screen.top if key.name == "LIST_ROWS" else 0)
+                top = max(0, min(maximum, top))
+                offset = getattr(screen, "index", screen.top) - screen.top
+                screen.top = top
+                if hasattr(screen, "index"):
+                    screen.index = max(top, min(top + info["visible"] - 1, top + offset))
+                if isinstance(screen, Settings):
+                    # Keep a header from being selected without wrapping to the start.
+                    available = [i for i in range(top, min(info["count"], top + info["visible"]))
+                                 if screen.items[i][0] is not None]
+                    if available:
+                        screen.index = min(available, key=lambda i: abs(i - screen.index))
+                app.dirty = True
+                continue
             if key.name == "NOTICE":
                 continue
             if key.name.startswith("TAP_"):
@@ -506,7 +677,7 @@ class LiteUI:
                 setattr(self.view, field, value)
                 app.dirty = True
                 if activate:
-                    yield Key("ENTER")
+                    yield Key(activate if isinstance(activate, str) else "ENTER")
                 continue
             if not app.screen.text_mode and key.char.lower() in ("f", "x", "z", "c"):
                 yield Key(key.name, "", key.repeat)

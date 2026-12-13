@@ -229,7 +229,7 @@ class SdlDisplay:
                         down = False
                         self.pointer.put("up", event.pos[0] * sx, event.pos[1] * sy, clock())
                     elif event.type == pygame.MOUSEWHEEL:
-                        self.pointer.put("nav", getattr(event, "x", 0) * NAV_WHEEL, -event.y * NAV_WHEEL, clock())
+                        self.pointer.put("wheel", getattr(event, "x", 0), event.y, clock())
                 full = self._new.is_set()
                 if full:
                     self._new.clear()
@@ -298,7 +298,7 @@ class SdlDisplay:
         elif kind == pygame.MOUSEMOTION:
             self.pointer.put("nav", event.rel[0], event.rel[1], clock())
         elif kind == pygame.MOUSEWHEEL:
-            self.pointer.put("nav", getattr(event, "x", 0) * NAV_WHEEL, -event.y * NAV_WHEEL, clock())
+            self.pointer.put("wheel", getattr(event, "x", 0), event.y, clock())
 
     def close(self):
         self._stop.set()

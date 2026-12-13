@@ -58,8 +58,8 @@ def test_settings_rows_do_not_start_the_wrong_program(panel, monkeypatch):
     seen = []
     monkeypatch.setattr(panel.utilities, "launch", lambda name, app: seen.append(name))
     panel.open("Settings")
-    tap(panel, 440, 148)
-    tap(panel, 266, 120)
+    tap(panel, 440, 206)
+    tap(panel, 266, 154)
     assert seen == ["cm5_browser", "cm5_terminal"]
     panel.screen.handle(Key("ENTER", repeat=True), panel)
     tap(panel, 36, 24)

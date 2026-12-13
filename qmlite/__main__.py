@@ -61,7 +61,7 @@ def main(argv=None):
         try:
             display = open_display(args.display, window=args.window)
             cleanup.callback(display.close)
-            keyboard = open_input(display, Gestures(lambda: lite.targets))
+            keyboard = open_input(display, Gestures(lambda: lite.targets, lambda: lite.scroll))
             cleanup.callback(keyboard.close)
         except (OSError, ImportError) as exc:
             print("Cannot open the screen or the keyboard: %s" % exc, file=sys.stderr)
@@ -72,7 +72,7 @@ def main(argv=None):
             intro = Intro(display)
             cleanup.callback(intro.stop)
 
-        from quartermaster.lora import sx1262
+        from quartermaster.lora import radios, sx1262
         from quartermaster.system import faults, hardware
         from quartermaster.logbook import wigle
         from quartermaster.modes.engine import DEFAULT_ROOT
@@ -92,7 +92,8 @@ def main(argv=None):
         cleanup.callback(worker.join, 3)
         cleanup.callback(stopped.set)
         app = LiteApp(display, keyboard, gps, cfg, root=DEFAULT_ROOT, splash=not args.no_splash, intro=intro,
-                      hw=HardwareWatch(gps_ports=gps_ports), cap=sx1262.Cap(rails, cardputer=False),
+                      hw=HardwareWatch(gps_ports=gps_ports),
+                      cap=radios.Lora(sx1262.Cap(rails, cardputer=False), usb_supported=True),
                       updates=updates.check, lite=lite)
         wigle.prune_empty(app.logs_dir)
 
