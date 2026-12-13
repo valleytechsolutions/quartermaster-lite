@@ -32,7 +32,7 @@ jobs:
           PYGAME_HIDE_SUPPORT_PROMPT: '1'
         run: python -m pytest -q tests
       - name: Render handheld screens
-        run: python tools/render_lite.py --out build/screens --only home,settings,radio,hardware,home-wifi,wardrive
+        run: python tools/render_lite.py --appliance --out build/screens --only home,settings,radio,hardware,home-wifi,wardrive
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: matrix.python == '3.13'
         with:

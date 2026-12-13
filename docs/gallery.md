@@ -1,6 +1,6 @@
 # Screen gallery
 
-All eight frames come from Lite's 720 × 720 renderer with sample data. They show the app canvas. A physical device may add window borders or desktop panels.
+These frames come from Lite's 720 × 720 renderer with synthetic sample data. They show the app canvas, not physical reception results. Settings, Radio, Hardware and Home Wi-Fi below show Preview 3's dedicated image.
 
 ## Home
 
@@ -20,11 +20,19 @@ The waiting screen keeps the timer idle until a valid fix is available.
 
 ## Settings
 
-| Dark | Light |
-| :---: | :---: |
-| [![Dark list view with a highlighted row](screens/settings.png)](screens/settings.png) | [![Light list view with a highlighted row](screens/settings-light.png)](screens/settings-light.png) |
+![Native Settings with system shortcuts and a draggable scrollbar](screens/settings.png)
 
-The help line describes the highlighted row. The footer shows the keys available on that screen.
+Rows open directly with a tap. The help line describes the highlighted row. Swipe vertically or drag the gold scrollbar; scrolling stops at either end.
+
+## Radios and connection
+
+| Radio | Hardware |
+| :---: | :---: |
+| ![USB radio functions](screens/radio.png) | ![Sample radio and GPS inventory](screens/hardware.png) |
+
+![Home Wi-Fi connection list](screens/home-wifi.png)
+
+The displayed adapter names, bands, networks, addresses and GPS values are fixtures. Actual availability depends on the connected hardware, driver and country. Home Wi-Fi has direct Join and Forget controls; forgetting still asks for confirmation.
 
 ## Session and history
 

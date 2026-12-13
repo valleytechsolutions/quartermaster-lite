@@ -43,6 +43,7 @@ def main():
     if args.appliance:
         from qmlite import utilities
         utilities.enabled = lambda: True
+        utilities.Utilities.launch = lambda *_: None  # Sample tours must never start system applications.
     qm.old_logs(root)
     app = qm.build(root, theme=args.theme)
     app.cap.cardputer = False
