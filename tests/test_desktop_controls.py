@@ -210,3 +210,29 @@ def test_native_wardrive_reads_one_snapshot_and_keeps_notices_in_modals(panel, m
     panel.push(Confirm("Stop", "Save first", "Save", lambda: None))
     panel.compose()
     assert len(calls) == len(notices) == 2
+
+
+def test_desktop_shortcut_upgrade_hides_owned_legacy_id_and_preserves_foreign_files(tmp_path, monkeypatch):
+    root = Path(__file__).resolve().parents[1]
+    spec = importlib.util.spec_from_file_location("desktop_installer", root / "install-desktop.py")
+    installer = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(installer)
+    launcher = tmp_path / "quartermaster-lite-desktop"
+    launcher.touch()
+    monkeypatch.setattr(installer, "LAUNCHER", launcher)
+    monkeypatch.setattr(installer, "APPLIANCE", tmp_path / "no-appliance")
+    monkeypatch.setattr(installer, "desktop_dir", lambda: tmp_path / "Desktop")
+    monkeypatch.setattr(installer.os, "geteuid", lambda: 1000)
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
+    menu = tmp_path / "data/applications"
+    menu.mkdir(parents=True)
+    previous = menu / "quartermaster-lite.desktop"
+    previous.write_text("[Desktop Entry]\nExec=old-copy\nX-QMLite-Desktop=true\n")
+    installer.install("hackberry")
+    assert "Hidden=true" in previous.read_text()
+    assert f"Exec={launcher}" in (menu / "quartermaster-lite-desktop.desktop").read_text()
+    shortcut = tmp_path / "Desktop/quartermaster-lite.desktop"
+    shortcut.write_text("A shortcut owned by someone else\n")
+    with pytest.raises(SystemExit, match="left untouched"):
+        installer.install("uconsole")
+    assert shortcut.read_text() == "A shortcut owned by someone else\n"

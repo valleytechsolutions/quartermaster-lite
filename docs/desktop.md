@@ -15,7 +15,7 @@ Use a working **64-bit HackberryPi CM5 desktop**: Debian 12/13, Raspberry Pi OS 
    sudo quartermaster-lite-setup-user "$USER"
    ```
 
-4. Log out and back in, then open **Quartermaster Lite** from your application menu. For a desktop icon, run `python3 install-desktop.py hackberry` as your normal user. The menu opens a resizable window and offers a separate fullscreen action; the Hackberry desktop icon opens fullscreen. Neither requires Tab for pointer/touch navigation.
+4. Log out and back in, then open **Quartermaster Lite** from your application menu. For a desktop icon, or when upgrading from the old desktop ZIP, run `python3 install-desktop.py hackberry` as your normal user. This redirects owned shortcuts and hides the old menu ID; foreign shortcuts are left alone. The packaged menu opens a resizable window and offers a fullscreen action. The optional Hackberry shortcut opens fullscreen; use `uconsole` for a windowed shortcut. Neither requires Tab for pointer/touch navigation.
 5. Open **Settings → Speakers & audio**, pair your own internal speaker, check output, and preview a sound. Choose the corresponding output in the desktop sound settings. See [the complete installation instructions](../INSTALL.txt) for PipeWire/PulseAudio prerequisites.
 6. Check **Hardware** with your adapters connected. Set your actual radio country. Start a test drive after a valid GPS fix, check counters, stop/save, reopen the log, and exit back to the desktop.
 

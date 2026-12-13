@@ -24,13 +24,14 @@ INSTALL
    quartermaster-lite-desktop --window
    quartermaster-lite-desktop
 
-5. Optional desktop icon: from the folder with install-desktop.py, run:
+5. For a desktop icon, or when upgrading the old desktop ZIP, run:
 
    python3 install-desktop.py hackberry
 
    Use uconsole instead of hackberry for a windowed desktop icon. Review the
    shortcut and choose Allow Launching if requested. Older Lite user shortcuts
-   made by this installer are redirected to the packaged app.
+   made by this installer are redirected to the packaged app; the legacy menu
+   ID is hidden to avoid launching two different versions.
 
 Q20, POINTER AND TOUCH
 Set the keyboard switch to the internal Pi position. No keyboard pairing is
