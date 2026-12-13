@@ -222,12 +222,12 @@ class SdlDisplay:
                         self.pointer.put("key", "ESC", "", clock())
                     elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
                         down = True
-                        self.pointer.put("down", event.pos[0] * sx, event.pos[1] * sy, clock())
+                        self.pointer.put("mouse_down", event.pos[0] * sx, event.pos[1] * sy, clock())
                     elif event.type == pygame.MOUSEMOTION and down:
-                        self.pointer.put("move", event.pos[0] * sx, event.pos[1] * sy, clock())
+                        self.pointer.put("mouse_move", event.pos[0] * sx, event.pos[1] * sy, clock())
                     elif event.type == pygame.MOUSEBUTTONUP and event.button == 1 and down:
                         down = False
-                        self.pointer.put("up", event.pos[0] * sx, event.pos[1] * sy, clock())
+                        self.pointer.put("mouse_up", event.pos[0] * sx, event.pos[1] * sy, clock())
                     elif event.type == pygame.MOUSEWHEEL:
                         self.pointer.put("wheel", getattr(event, "x", 0), event.y, clock())
                 full = self._new.is_set()

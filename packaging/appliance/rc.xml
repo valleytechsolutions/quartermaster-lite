@@ -4,7 +4,7 @@
   <libinput>
     <device category="default">
       <accelProfile>flat</accelProfile>
-      <pointerSpeed>0.0</pointerSpeed>
+      <pointerSpeed>-0.35</pointerSpeed>
     </device>
   </libinput>
   <keyboard>

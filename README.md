@@ -1,6 +1,6 @@
 # Quartermaster Lite
 
-Quartermaster Lite adapts the [Quartermaster 1.5.2](https://github.com/valleytechsolutions/Quartermaster/releases/tag/v1.5.2) application for handheld Raspberry Pi systems. The HackberryPi CM5 has a dedicated 720 × 720 screen layout with direct touch navigation, Q20 keyboard and trackpad input, a session dashboard, animated Home icons, GPS and battery status, and the same bundled Quartermaster collection and alert code. An active drive starts after a valid GPS fix. At 5% battery, Lite saves and stops the drive.
+Quartermaster Lite adapts the [Quartermaster 1.5.2](https://github.com/valleytechsolutions/Quartermaster/releases/tag/v1.5.2) application for handheld Raspberry Pi systems. The HackberryPi CM5 has a dedicated 720 × 720 screen layout with direct touch navigation, Q20 keyboard and trackpad input, a session dashboard, animated Home icons, GPS and battery status, and the same bundled Quartermaster collection and alert code. An active drive starts after a valid GPS fix. With a valid battery reading, Lite saves and stops the drive at 5%; an unavailable gauge is hidden.
 
 ![Animated Home](docs/screens/home-motion.webp)
 
@@ -21,6 +21,8 @@ The Hackberry image is configured to boot into Quartermaster Lite and includes a
 The image and desktop package include the full pinned Quartermaster core. GitHub's generated source archive contains a submodule pointer; use the release assets or clone with recursive submodules.
 
 ## Preview status
+
+[Preview 4 candidate](docs/preview4.md) adds direct alert switches, dialogs, touch tabs, separate pointer gestures, a compact Actions menu and internal Bluetooth speaker setup. It also repairs the dedicated image's ALSA-to-PipeWire routing. Existing saved notification choices are retained; fresh Lite configurations enable all notification categories. This work remains a candidate until its source and image checks complete; use only assets actually attached to a release.
 
 The image's installed files and application were exercised in ARM64 emulation. Packaging, application import, screen rendering, controls and desktop installation passed automated checks. A native boot on the HackberryPi, its display, Q20 keyboard and trackpad, speaker, battery, radios and sustained wardriving still need physical acceptance. Reception and throughput on a HackberryPi have not been measured. Keep your current boot media while testing this preview.
 

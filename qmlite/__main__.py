@@ -48,9 +48,9 @@ def main(argv=None):
         return 0
 
     from quartermaster.system import config, power
-    from qmlite import battery
+    from qmlite import battery, preferences
     battery.install(power)
-    cfg = config.load()
+    cfg = preferences.load()
     if cfg.get("gps_source") == "/dev/ttyS0":
         cfg["gps_source"] = "auto"  # A setting carried over from a Cardputer's Cap / Grove connector.
     with ExitStack() as cleanup:

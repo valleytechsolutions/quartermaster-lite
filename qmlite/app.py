@@ -7,7 +7,7 @@ from PIL import Image
 from quartermaster.ui import app as qm_app, icons, screens
 from quartermaster.ui.app import App
 
-from qmlite import appliance, hidpi, utilities
+from qmlite import appliance, audio, hidpi, utilities
 from qmlite.touch import LiteInput
 from qmlite.render import LiteUI
 
@@ -40,6 +40,8 @@ class LiteApp(App):
         qm_app.Canvas = hidpi.ScaledCanvas
         self.utilities = utilities.Utilities() if utilities.enabled() else None
         self.lite = lite or LiteUI()
+        self.audio = audio.Audio()
+        self._audio_busy = False
         super().__init__(*args, **kwargs)
         if isinstance(self.keyboard, LiteInput):
             self.keyboard.translate = lambda keys: self.lite.translate(keys, self)
@@ -47,6 +49,8 @@ class LiteApp(App):
         self._shade = Image.new("RGBA", canvas.image.size, (0, 0, 0, 170))
         self._region_offered = False
         self._region_busy = False
+        if self.utilities is not None:
+            self.audio.reconnect(self)
 
     def change(self, key, value):
         if key == "country" and (self.wardriving or self.recon_running or getattr(self, '_region_busy', False)):
@@ -59,12 +63,18 @@ class LiteApp(App):
                 region.apply(self, value)
 
     def start_wardrive(self, *args, **kwargs):
+        if self._audio_busy:
+            self.toast("Speaker setup is finishing. Please wait.")
+            return False
         if self._region_busy:
             self.toast("Applying radio country. Please wait.")
             return False
         return super().start_wardrive(*args, **kwargs)
 
     def start_recon(self):
+        if self._audio_busy:
+            self.toast("Speaker setup is finishing. Please wait.")
+            return
         if self._region_busy:
             self.toast("Applying radio country. Please wait.")
             return
@@ -100,6 +110,15 @@ class LiteApp(App):
                                                 updates=self.updates is not None))
             return
         return super().open(name)
+
+    def shutdown(self):
+        self.audio.close()
+        return super().shutdown()
+
+    def preview(self, tone):
+        super().preview(tone)
+        if self.toast_text == "No speaker found":
+            self.toast("No audio output. Open Settings → Speakers & audio.", qm_app.AMBER, 7)
 
     def compose(self):
         if self.utilities is not None and self.utilities.children:

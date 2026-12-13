@@ -4,7 +4,7 @@ import time
 
 from PIL import Image
 
-from qmlite import boot, compass, home_icons
+from qmlite import boot, compass, home_icons, controls, audio
 from quartermaster.logbook.tracker import WIFI
 from quartermaster.ui import icons, radio_screens, recon_screens, screens
 from quartermaster.ui.screens import homewifi
@@ -42,6 +42,7 @@ class LiteUI:
         self.view = None
         self.bindings = {}
         self.scroll = None
+        self.callbacks = {}
 
     # --- what the screen holds ---------------------------------------------------------------------------------
 
@@ -49,7 +50,7 @@ class LiteUI:
         """Whether this screen has a layout of its own here."""
         if isinstance(screen, screens.Home):
             return True
-        if isinstance(screen, (Settings, radio_screens.RadioMenu, homewifi.HomeWifi, screens.Hardware, Picker)):
+        if isinstance(screen, (Settings, radio_screens.RadioMenu, homewifi.HomeWifi, screens.Hardware, Picker, audio.Speakers) + controls.NATIVE):
             return True
         if isinstance(screen, screens.Wardrive):
             drive = app.drive
@@ -58,6 +59,11 @@ class LiteUI:
 
     def target(self, box, name):
         self.targets.append((box, name))
+
+    def callback(self, box, callback):
+        name = "ACTION_%d" % len(self.callbacks)
+        self.callbacks[name] = callback
+        self.target(box, name)
 
     # --- chrome ------------------------------------------------------------------------------------------------
 
@@ -70,7 +76,10 @@ class LiteUI:
             self.target((0, 0, 121, 63), "ESC")
         else:
             c.paste(c.art("quartermaster-logo-dark.png", (48, 35)), (20, 13))
-        right = self.size - 20
+        right = self.size - 90
+        c.rect((650, 8, 710, 56), fill=SURFACE_2, outline=LINE, radius=12)
+        c.put((680, 30), "•••", self.small, TEXT, "mm")
+        self.callback((650, 8, 710, 56), lambda: controls.actions(self, app, self.view))
         battery = app.hw.battery
         if battery:
             level = battery["percent"]
@@ -79,11 +88,6 @@ class LiteUI:
             reading = ("+" if battery["charging"] else "") + "%d%%" % level
             c.put((right - 50, 31), reading, self.monob, color, "rm")
             right -= 70 + int(c.text_width(reading, self.monob))
-        else:
-            # A missing gauge is distinct from a genuinely empty cell.
-            self._battery(c, right - 40, 21, 0, MUTED)
-            c.put((right - 22, 31), "?", self.tiny, MUTED, "mm")
-            right -= 58
         fix = app.gps.snapshot()
         gps = ("GPS", GREEN) if fix.get("valid") else ("NO GPS", AMBER) if fix.get("source", "none") == "none" \
             else ("GPS…", AMBER)
@@ -132,51 +136,6 @@ class LiteUI:
         if isinstance(screen, screens.Home):
             out.append(("Esc", "Quit", "ESC"))
         return out
-
-    def footer(self, c, app, screen):
-        top = BODY_BOTTOM
-        c.rect((0, top, self.size, self.size), fill=SURFACE)
-        c.line((0, top, self.size, top), fill=LINE)
-        hints = [hint for hint in self.hint_targets(app, screen) if hint[2] != "ESC"]
-        if isinstance(screen, (Settings, radio_screens.RadioMenu, homewifi.HomeWifi, screens.Hardware, Picker)):
-            c.text_center(self.size // 2, top + 24, "Swipe to scroll · Tap a row" if not isinstance(screen, screens.Hardware)
-                          else "Swipe or drag the scrollbar", self.small, MUTED)
-            return
-        if not hints:
-            return
-        gap, y0, y1 = 10, top + 9, self.size - 9
-        room = self.size - 2 * PAD
-        face = self.small
-        # Too many to fit: the arrows go first (a drag scrolls), then the words get smaller, then the longest words
-        # are cut, so every key stays a target.
-        for attempt in range(3):
-            widths = [self._chip_width(c, cap, label, face) for cap, label, _ in hints]
-            if sum(widths) + gap * (len(hints) - 1) <= room:
-                break
-            if attempt == 0 and any(not label for _, label, _ in hints):
-                hints = [hint for hint in hints if hint[1]] or hints
-            else:
-                face = self.tiny
-        widths = [self._chip_width(c, cap, label, face) for cap, label, _ in hints]
-        while sum(widths) + gap * (len(hints) - 1) > room:
-            i = max(range(len(widths)), key=widths.__getitem__)
-            widths[i] -= 4
-        x = (self.size - sum(widths) - gap * (len(hints) - 1)) // 2
-        for (cap, label, name), w in zip(hints, widths):
-            c.rect((x, y0, x + w, y1), fill=SURFACE_2, outline=LINE, radius=10)
-            cap_w = int(c.text_width(cap, self.monob)) + 16
-            c.rect((x + 6, y0 + 8, x + 6 + cap_w, y1 - 8), fill=GOLD_INK, outline=GOLD, radius=6)
-            c.put((x + 6 + cap_w / 2, (y0 + y1) / 2), cap, self.monob, GOLD, "mm")
-            if label:
-                c.put((x + cap_w + 14, (y0 + y1) / 2), c.fit(label, w - cap_w - 20, face), face, TEXT, "lm")
-            self.target((x, y0, x + w, y1), name)
-            x += w + gap
-
-    def _chip_width(self, c, cap, label, face):
-        w = c.text_width(cap, self.monob) + 28
-        if label:
-            w += c.text_width(label, face) + 14
-        return int(w)
 
     def banner_height(self, c, app, banners):
         message = self._message(app, banners)[0]
@@ -384,6 +343,14 @@ class LiteUI:
                 c.line((x, y + 10, x, y + 28), fill=FAINT)
             c.text((x + width // 2, y + 19), text, self.small, color, width=width - 12, anchor="mm")
         y += 54
+        for index, (value, label) in enumerate(screen.LABEL.items()):
+            left = 20 + index * 230
+            def choose(value=value):
+                screen.filter = value
+                app.change("live_list", value)
+            controls.button(self, c, (left, y, left + 219, y + 43), label, choose,
+                            GOLD if screen.filter == value else MUTED)
+        y += 55
         warning = screen.warning(app, s)
         if warning:
             c.text((20, y), warning[0], self.small, warning[1], width=680)
@@ -439,7 +406,8 @@ class LiteUI:
 
     def render(self, app, picture, banners):
         """The whole frame. `picture` is what the CardputerZero would show now, modal and banners included."""
-        self.targets, self.bindings, self.scroll = [], {}, None
+        self.targets, self.bindings, self.scroll, self.callbacks = [], {}, None, {}
+        self.core_info = None
         screen = self.view = app.screen
         if isinstance(screen, screens.Splash):
             started = screen.started
@@ -448,10 +416,10 @@ class LiteUI:
         c = Canvas((self.size, self.size))
         under = next(s for s in reversed(app.stack) if not isinstance(s, screens.Modal))
         modal = screen is not under
-        title = screen.title if isinstance(screen, Picker) else getattr(under, "short_title", "") or under.title or "Quartermaster"
+        title = screen.title if isinstance(screen, (Picker,) + controls.NATIVE) else getattr(under, "short_title", "") or under.title or "Quartermaster"
         self.header(c, app, "Quartermaster" if isinstance(screen, screens.Home) else title.title()
                     if title.isupper() else title, back=modal or not isinstance(screen, screens.Home))
-        if self.native(screen, app) and (not modal or isinstance(screen, Picker)):
+        if self.native(screen, app) and (not modal or isinstance(screen, (Picker,) + controls.NATIVE)):
             if isinstance(screen, screens.Home):
                 self.home(c, app, screen, self.size)
             elif isinstance(screen, Picker):
@@ -464,12 +432,16 @@ class LiteUI:
                 self.networks(c, app, screen)
             elif isinstance(screen, screens.Hardware):
                 self.hardware(c, app, screen)
+            elif isinstance(screen, controls.NATIVE):
+                controls.render(self, c, app, screen)
+            elif isinstance(screen, audio.Speakers):
+                audio.render(self, c, app, screen)
             else:
                 self.wardrive(c, app, screen, BODY_BOTTOM - self.banner_height(c, app, banners))
             self.message(c, app, banners)
         else:
             self.scaled(c, picture)
-            info = picture.info.get("list_scroll")
+            info = self.core_info = picture.info.get("list_scroll")
             if info and info[0] is screen:
                 _, count, visible, x, y0, y1 = info
                 k = self.size / 320
@@ -479,7 +451,7 @@ class LiteUI:
         if not isinstance(screen, screens.Home):
             if not self.native(screen, app):
                 self.panel_targets(screen, app)
-            self.footer(c, app, screen)
+            # Secondary actions live in the header menu. The body controls activate directly.
         return c.image
 
     def row_target(self, box, index, action="ENTER"):
@@ -640,6 +612,33 @@ class LiteUI:
         elif isinstance(screen, screens.Logs):
             for row, _ in enumerate(app.log_files()[screen.top:screen.top + screen.VISIBLE]):
                 bind(4, screen.LIST_TOP + row * 17, 315, 16, "index", screen.top + row)
+        else:
+            from quartermaster.ui import node_screen, lora_screens
+            from quartermaster.ui.screens.settings import IgnoreList
+            from quartermaster.ui.screens.uploads import Keys, accounts
+            listed = (recon_screens.MyAlerts, recon_screens.SkipList, recon_screens.DriveAlerts, IgnoreList)
+            if isinstance(screen, listed) and self.core_info and self.core_info[0] is screen:
+                count = self.core_info[1]
+                for row in range(min(screen.VISIBLE, count - screen.top)):
+                    bind(4, TOP + row * 16, 300, 15, "index", screen.top + row,
+                         False if isinstance(screen, (IgnoreList, recon_screens.SkipList)) else True)
+            elif isinstance(screen, node_screen.NodeMenu):
+                for row in range(len(node_screen.ENTRIES)):
+                    bind(4, TOP + 1 + row * node_screen.ROW, 315, node_screen.ROW - 2, "index", row)
+            elif isinstance(screen, Keys):
+                for row in range(len(accounts.FIELDS) + 1):
+                    bind(4, TOP + row * 17, 315, 16, "index", row)
+            elif isinstance(screen, recon_screens.Recon):
+                if app.recon.state == "running" and getattr(screen, "devices", None):
+                    y = TOP + 30 + (11 if app.recon.errors else 0)
+                    for row in range(min(screen.VISIBLE, len(screen.devices) - screen.top)):
+                        bind(4, y + row * 16, 300, 15, "index", screen.top + row)
+                elif app.recon.state != "running":
+                    from quartermaster.ui.gfx import CONTENT_BOTTOM
+                    bind(4, CONTENT_BOTTOM - 25, 315, 22, "index", 0, "SPACE")
+            elif isinstance(screen, lora_screens.LoraScreen):
+                for row in range(min(screen.VISIBLE, len(screen._rows) - screen.top)):
+                    bind(4, TOP + 10 + row * 17, 300, 16, "index", screen.top + row)
 
     def translate(self, keys, app):
         """A touch selects the visible row. Keep Q20 letters out of the Cardputer arrow aliases."""
@@ -665,6 +664,17 @@ class LiteUI:
                 app.dirty = True
                 continue
             if key.name == "NOTICE":
+                continue
+            if key.name == "CONTEXT":
+                if self.view is app.screen:
+                    controls.actions(self, app, self.view)
+                    app.dirty = True
+                continue
+            if key.name.startswith("ACTION_"):
+                callback = self.callbacks.get(key.name)
+                if self.view is app.screen and callback:
+                    callback()
+                    app.dirty = True
                 continue
             if key.name.startswith("TAP_"):
                 binding = self.bindings.get(key.name)

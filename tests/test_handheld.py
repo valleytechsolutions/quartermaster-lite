@@ -40,7 +40,7 @@ def tap(app, x, y):
 def test_direct_tiles_back_and_dialog(panel):
     app = panel
     assert app.compose().size == (720, 720)
-    assert {name for _, name in app.lite.targets} == set("WRLAHSTN")
+    assert {name for _, name in app.lite.targets if not name.startswith("ACTION_")} == set("WRLAHSTN")
     tap(app, 250, 616)
     assert isinstance(app.screen, appliance.HandheldSettings)
     tap(app, 40, 30)

@@ -46,6 +46,7 @@ class Gestures:
         self.last = None
         self.moved = 0
         self.long_sent = False
+        self.mouse = False
         self.slid = [0.0, 0.0, 0.0]  # trackpad x, y, and when it last moved
 
     def hit(self, x, y):
@@ -76,6 +77,9 @@ class Gestures:
 
     def feed(self, kind, x, y, at):
         out = []
+        mouse = kind.startswith("mouse_")
+        if mouse:
+            kind = kind[6:]
         if kind == "focus":
             self.start = self.last = None
             self.long_sent = False
@@ -91,13 +95,15 @@ class Gestures:
         if kind == "wheel":
             if self.scroll() is not None and y:
                 return [Key("LIST_ROWS", str(int(-y)))]
-            return self.nav(x * NAV_STEP, -y * NAV_STEP, at)
+            # A wheel must not change a setting or cycle a modal selection.
+            return []
         if kind == "press":
             return [key("ENTER")]
         if kind == "down":
             if self.start is not None:
                 return []
             self.down_target = self.hit(x, y)
+            self.mouse = mouse
             self.start, self.last, self.moved, self.long_sent = (x, y, at), (x, y), 0, False
             self.dragged = False
             self.drag_scroll = self.scroll()
@@ -115,10 +121,17 @@ class Gestures:
             return out
         if self.start is None:
             return out
+        if mouse != self.mouse:
+            return out
         x0, y0, t0 = self.start
         if kind == "move":
             if self.bar_offset is not None:
                 return self._bar(y)
+            if self.mouse:
+                # Pointer movement never becomes navigation. Only the scrollbar drags.
+                if max(abs(x - x0), abs(y - y0)) > TAP_SLOP:
+                    self.dragged = True
+                return []
             if max(abs(x - x0), abs(y - y0)) > TAP_SLOP:
                 self.dragged = True
             if self.drag_scroll is not None and abs(y - y0) > max(TAP_SLOP, abs(x - x0)):
@@ -135,7 +148,7 @@ class Gestures:
             self.last = (x, y)
             if not self.dragged and not self.long_sent and abs(x - x0) < TAP_SLOP and abs(y - y0) < TAP_SLOP and at - t0 >= LONG_PRESS:
                 self.long_sent = True
-                out.append(key("TAB"))
+                out.append(key("CONTEXT"))
             return out
         # up
         self.start = None
@@ -143,9 +156,9 @@ class Gestures:
             self.bar_offset = None
             return out
         dx, dy = x - x0, y - y0
-        if dx > SWIPE_BACK and abs(dy) < dx / 2 and not self.moved:
+        if not self.mouse and dx > SWIPE_BACK and abs(dy) < dx / 2 and not self.moved:
             return [key("ESC")]
-        if abs(dx) < TAP_SLOP and abs(dy) < TAP_SLOP and at - t0 <= TAP_TIME:
+        if abs(dx) < TAP_SLOP and abs(dy) < TAP_SLOP and (self.mouse or at - t0 <= TAP_TIME):
             name = self.hit(x, y)
             if name and name == self.down_target and not self.moved and not self.dragged:
                 out.append(key(name))
@@ -160,13 +173,13 @@ class Gestures:
 
     def held(self, now):
         """A finger held still long enough is a long press, even before it moves or lifts."""
-        if self.start is None or self.long_sent or self.dragged:
+        if self.start is None or self.mouse or self.long_sent or self.dragged:
             return []
         x0, y0, t0 = self.start
         x, y = self.last
         if abs(x - x0) < TAP_SLOP and abs(y - y0) < TAP_SLOP and now - t0 >= LONG_PRESS:
             self.long_sent = True
-            return [key("TAB")]
+            return [key("CONTEXT")]
         return []
 
 

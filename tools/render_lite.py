@@ -63,6 +63,20 @@ def main():
             raise Done()
 
     try:
+        from qmlite.audio import Speakers
+        from quartermaster.ui.recon_screens import AlertTypes, Categories
+        from quartermaster.ui.screens.dialogs import Confirm, TextInput
+        for name, screen in (("alert-types", AlertTypes()), ("watch-list", Categories()),
+                             ("speaker-setup", Speakers()),
+                             ("confirmation", Confirm("Save this wardrive?", "Save the current log and stop recording.",
+                                                      "Save & stop", lambda: None)),
+                             ("text-entry", TextInput("Network password", lambda _: None, initial="sample", secret=True,
+                                                      hint="Type with the physical keyboard, then tap Join.", ok="Join"))):
+            if not only or name in only:
+                app.home()
+                app.push(screen)
+                shot(name)
+        app.home()
         qm.tour(app, root, shot)
     except Done:
         pass

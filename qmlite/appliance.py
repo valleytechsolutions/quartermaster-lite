@@ -32,13 +32,21 @@ class HandheldSettings(Settings):
         network = next(item for item in self.items if item[0] == "home_wifi")
         self.items.remove(network)
         self.items.insert(3 if utilities else 1, network)
+        self.items.insert(4 if utilities else 2, ("cm5_audio", "Speakers & audio", None,
+                                                "Pair the Hackberry Bluetooth speaker, check output and preview sounds."))
 
     @staticmethod
     def value(app, key):
-        return "Open" if key in TOOLS else Settings.value(app, key)
+        return "Open" if key in TOOLS or key == "cm5_audio" else Settings.value(app, key)
 
     def handle(self, key, app):
         name = self.items[self.index][0]
+        if name == "cm5_audio" and key.name in ("ENTER", "SPACE", "LEFT", "RIGHT"):
+            if not key.repeat and key.name not in ("LEFT", "RIGHT"):
+                from qmlite.audio import Speakers
+                app.push(Speakers())
+                app.audio.refresh(app)
+            return True
         if name in TOOLS and key.name in ("ENTER", "SPACE", "LEFT", "RIGHT"):
             if not key.repeat and key.name not in ("LEFT", "RIGHT"):
                 app.utilities.launch(name, app)
