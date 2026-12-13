@@ -159,6 +159,21 @@ def test_stale_callback_cannot_activate_on_another_screen(panel):
     assert not called
 
 
+def test_pointer_release_cannot_confirm_a_replacement_dialog(panel):
+    called = []
+    panel.push(Confirm("First", "detail", "OK", lambda: called.append(1)))
+    panel.compose()
+    original = panel.screen
+    g = touch.Gestures(lambda: panel.lite.targets)
+    g.feed("mouse_down", 500, 540, 1)
+    panel.pop()
+    panel.push(Confirm("Second", "different operation", "OK", lambda: called.append(2)))
+    assert panel.screen is not original
+    panel.compose()
+    dispatch(panel, g.feed("mouse_up", 500, 540, 2))
+    assert not called and isinstance(panel.screen, Confirm)
+
+
 def test_audio_inventory_only_offers_audio_sinks_and_module():
     def entry(name, uuid=()):
         return {"org.bluez.Device1": dict(Name=name, Address="01:02:03:04:05:06", UUIDs=uuid)}

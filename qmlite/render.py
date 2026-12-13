@@ -61,7 +61,7 @@ class LiteUI:
         self.targets.append((box, name))
 
     def callback(self, box, callback):
-        name = "ACTION_%d" % len(self.callbacks)
+        name = "ACTION_%x_%d" % (id(self.view), len(self.callbacks))
         self.callbacks[name] = callback
         self.target(box, name)
 
@@ -455,7 +455,7 @@ class LiteUI:
         return c.image
 
     def row_target(self, box, index, action="ENTER"):
-        name = "TAP_%d" % len(self.bindings)
+        name = "TAP_%x_%d" % (id(self.view), len(self.bindings))
         self.bindings[name] = ("index", index, action)
         self.target(box, name)
 
@@ -586,7 +586,7 @@ class LiteUI:
 
         def bind(x, y, right, height, field, value, activate=True):
             start = BODY_TOP + round(y * k) - round((STATUS_H + 1) * k)
-            name = "TAP_%d" % len(self.bindings)
+            name = "TAP_%x_%d" % (id(self.view), len(self.bindings))
             self.bindings[name] = (field, value, activate)
             self.target((round(x * k), start, round(right * k), start + round(height * k)), name)
 
