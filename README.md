@@ -14,13 +14,13 @@ The Home screen has eight shortcuts. Tap one to open it; tap **Back** at the upp
 | HackberryPi CM5 with a working 64-bit desktop | [Preview 2 desktop ZIP](https://github.com/valleytechsolutions/quartermaster-lite/releases/tag/v0.1.1-cm5-preview.2) | [Install on the desktop](docs/cm5.md#desktop-installation) |
 | ClockworkPi uConsole CM4 with a working 64-bit desktop | [Preview 2 desktop ZIP](https://github.com/valleytechsolutions/quartermaster-lite/releases/tag/v0.1.1-cm5-preview.2) | [Install on uConsole](docs/uconsole.md) |
 
-The Hackberry image boots into Quartermaster Lite and includes a local Terminal and Chromium in Settings. The desktop ZIP adds a menu and desktop shortcut without replacing the existing operating system. **The Hackberry image is specific to the CM5; do not flash it to a uConsole.**
+The Hackberry image is configured to boot into Quartermaster Lite and includes a local Terminal and Chromium in Settings. The desktop ZIP adds a menu and desktop shortcut without replacing the existing operating system. **The Hackberry image is specific to the CM5; do not flash it to a uConsole.**
 
 The image and desktop package include the full pinned Quartermaster core. GitHub's generated source archive contains a submodule pointer; use the release assets or clone with recursive submodules.
 
 ## Preview status
 
-The image booted in ARM64 emulation. Packaging, application import, screen rendering, controls and desktop installation passed automated checks. The HackberryPi display, Q20 keyboard and trackpad, speaker, battery, radios and sustained wardriving still need physical acceptance. Reception and throughput on a HackberryPi have not been measured. Keep your current boot media while testing this preview.
+The image's installed files and application were exercised in ARM64 emulation. Packaging, application import, screen rendering, controls and desktop installation passed automated checks. A native boot on the HackberryPi, its display, Q20 keyboard and trackpad, speaker, battery, radios and sustained wardriving still need physical acceptance. Reception and throughput on a HackberryPi have not been measured. Keep your current boot media while testing this preview.
 
 See the [screen gallery](docs/gallery.md), [Hackberry instructions](docs/cm5.md), [uConsole instructions](docs/uconsole.md), and [project issues](https://github.com/valleytechsolutions/quartermaster-lite/issues). Report a problem with the board, OS, connected hardware and steps to reproduce it; remove location and device identifiers from screenshots and logs.
 

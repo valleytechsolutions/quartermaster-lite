@@ -6,11 +6,11 @@ Preview 2 supports two routes. The dedicated image is for a **HackberryPi CM5 Li
 
 1. Keep your working card. Download `Quartermaster-Lite-CM5-Q20-preview2.img.xz` and `SHA256SUMS.txt` from [Preview 2](https://github.com/valleytechsolutions/quartermaster-lite/releases/tag/v0.1.1-cm5-preview.2). Compare the file's SHA-256 with the checksum file using `Get-FileHash -Algorithm SHA256` on Windows or `sha256sum` on Linux.
 2. In [Raspberry Pi Imager](https://www.raspberrypi.com/documentation/computers/imager.html), choose **Use custom**, select the verified `.img.xz`, then select your spare card. Check its name and capacity: writing erases it. Let Imager verify the write.
-3. With the Hackberry powered off, insert the card. Set the Q20's left switch to the **internal Pi** position. Disconnect a Q20 programming cable from your laptop. Start the device. The image signs in locally and opens Quartermaster Lite without a desktop setup wizard.
+3. With the Hackberry powered off, insert the card. Set the Q20's left switch to the **internal Pi** position. Disconnect a Q20 programming cable from your laptop. Start the device. The image is configured to sign in locally and open Quartermaster Lite without a desktop setup wizard.
 4. The local console account is `pi` with initial password `pi`. Open **Settings → Terminal** and immediately run `passwd` to change it. In the terminal, use `sudo raspi-config` to set your Wi-Fi country and `nmtui` to join a network.
 5. Tap Home tiles, use the keyboard arrows and Enter, and test **Back** at the upper left. The Q20 keyboard types normally in fields. With Caps Lock off, the trackpad moves the pointer. Settings also has **Chromium**; close its window to return to Lite.
 
-The image starts in Quartermaster Lite and has no full desktop session. An active drive still requires a valid GPS fix. To shut down after saving a drive, open Terminal and run `sudo systemctl poweroff`. Quit restarts the dedicated session. Keep your previous card for rollback.
+The image is configured to start in Quartermaster Lite and has no full desktop session. An active drive still requires a valid GPS fix. To shut down after saving a drive, open Terminal and run `sudo systemctl poweroff`. Quit restarts the dedicated session. Keep your previous card for rollback.
 
 ### Optional SSH setup
 
@@ -20,7 +20,7 @@ SSH generates host keys on the device. The distributed image contains no Wi-Fi c
 
 ### First physical checks
 
-This preview has been booted and checked in ARM64 emulation. On the Hackberry, verify the 720 × 720 picture, all Q20 keys and trackpad actions, touchscreen Back, speaker volume, battery reading, GPS fix, Wi-Fi and Bluetooth collection, a saved drive, and shutdown. [Report failures](https://github.com/valleytechsolutions/quartermaster-lite/issues) with the exact step and device model. Avoid sharing live locations, device identifiers or credentials.
+The image was mounted and its installed application checked in ARM64 emulation. A native HackberryPi boot remains untested. On the Hackberry, verify the 720 × 720 picture, all Q20 keys and trackpad actions, touchscreen Back, speaker volume, battery reading, GPS fix, Wi-Fi and Bluetooth collection, a saved drive, and shutdown. [Report failures](https://github.com/valleytechsolutions/quartermaster-lite/issues) with the exact step and device model. Avoid sharing live locations, device identifiers or credentials.
 
 ## Desktop installation
 
