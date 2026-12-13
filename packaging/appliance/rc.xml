@@ -1,0 +1,13 @@
+<?xml version="1.0"?>
+<labwc_config>
+  <core><gap>0</gap><decoration>server</decoration></core>
+  <keyboard>
+    <keybind key="A-Tab"><action name="NextWindow"/></keybind>
+    <keybind key="A-F4"><action name="Close"/></keybind>
+  </keyboard>
+  <windowRules>
+    <windowRule title="Quartermaster Lite" serverDecoration="no">
+      <action name="MoveTo" x="0" y="0"/>
+    </windowRule>
+  </windowRules>
+</labwc_config>

@@ -1,0 +1,11 @@
+#!/bin/sh
+# Sourced by the pi login on the handheld's first VT. SSH and other TTYs stay normal shells.
+if [ "$(id -un)" = pi ] && [ "$(tty 2>/dev/null)" = /dev/tty1 ] && [ -z "${SSH_CONNECTION:-}" ] &&
+   [ -z "${WAYLAND_DISPLAY:-}" ] && [ -z "${DISPLAY:-}" ]; then
+    export XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=labwc XKB_DEFAULT_LAYOUT=us
+    export QT_QPA_PLATFORM=wayland GDK_BACKEND=wayland
+    if [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ] && [ ! -S "$XDG_RUNTIME_DIR/bus" ]; then
+        exec dbus-run-session -- labwc -C /etc/quartermaster-lite -S /usr/local/libexec/qm-session
+    fi
+    exec labwc -C /etc/quartermaster-lite -S /usr/local/libexec/qm-session
+fi

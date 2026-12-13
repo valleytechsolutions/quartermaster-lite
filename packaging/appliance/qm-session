@@ -1,0 +1,6 @@
+#!/bin/sh
+set -eu
+# This compositor hosts just Lite and the applications requested from Settings.
+# Never inherit a live input grab across sessions.
+export SDL_VIDEODRIVER=wayland QMLITE_SESSION=hackberry
+exec /usr/local/bin/quartermaster-lite --display sdl

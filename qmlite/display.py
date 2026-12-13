@@ -18,6 +18,7 @@ import threading
 from PIL import Image
 
 SIZE = 720
+OPEN_TIMEOUT = 30  # Bound window startup even on a cold, slow desktop.
 NAV_WHEEL = 40  # trackpad pixels one notch of a mouse wheel counts as: one row
 FBIOGET_VSCREENINFO = 0x4600
 FBIOGET_FSCREENINFO = 0x4602
@@ -83,51 +84,84 @@ class SdlDisplay:
 
     profile = "lite"
 
-    def __init__(self, size=SIZE, window=False):
+    def __init__(self, size=SIZE, window=False, direct=False):
         self.width = self.height = size
         self.window = window
+        self.direct = direct or window
+        from qmlite import utilities
+        self.panel = not window and utilities.enabled()
         self.pointer = Pointer()
         self._frame, self._shown, self._lock = None, None, threading.Lock()
         self._finger = None
         self._new, self._stop, self._ready = threading.Event(), threading.Event(), threading.Event()
         self.error = None
         self._thread = threading.Thread(target=self._run, daemon=True, name="sdl")
-        self._thread.start()
-        self._ready.wait(10)
+        try:
+            self._thread.start()
+        except RuntimeError:
+            self.pointer.close()
+            raise
+        if not self._ready.wait(OPEN_TIMEOUT):
+            self.close()
+            raise TimeoutError("SDL2 did not open the screen in time")
         if self.error is not None:
-            raise OSError("SDL2 could not open the screen: %s" % self.error)
+            self.close()
+            raise OSError("SDL2 could not open the screen: %s" % self.error) from self.error
 
     def show(self, img):
         picture = fit(img, (self.width, self.height))
         data = (picture if picture.mode == "RGB" else picture.convert("RGB")).tobytes()
+        # Keep display metadata together with its pixels across focus changes.
+        packet = (data, picture.info.get("idle_dial"), picture.info.get("idle_symbols", ()))
         with self._lock:
-            if data == self._shown:
+            if packet == self._shown:
                 return  # The same picture as on the screen: nothing to send.
-            self._frame = self._shown = data
+            self._frame = self._shown = packet
         self._new.set()
 
     def _run(self):
+        video = None
         try:
             os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
             import pygame
-            pygame.display.init()
-            flags = 0 if self.window else pygame.FULLSCREEN
+            from qmlite import compass
+            if self._stop.is_set():
+                return
+            video = pygame.display
+            video.init()
+            if self._stop.is_set():
+                video.quit()
+                return
+            # A borderless surface lets the compositor put a terminal or browser above Lite.
+            flags = 0 if self.window else (pygame.NOFRAME if self.panel else pygame.FULLSCREEN)
             screen = pygame.display.set_mode((self.width, self.height), flags)
+            if self._stop.is_set():
+                video.quit()
+                return
             pygame.display.set_caption("Quartermaster Lite")
-            pygame.mouse.set_visible(self.window)
+            pygame.mouse.set_visible(self.direct)
         except Exception as exc:
             self.error = exc
-            self._ready.set()
+            try:
+                if video is not None:
+                    video.quit()
+            finally:
+                self._ready.set()
             return
         self._ready.set()
         clock = __import__("time").monotonic
         surface_size = screen.get_size()
         sx, sy = self.width / surface_size[0], self.height / surface_size[1]
         down = False
-        # Full screen, the pointer is hidden. Touches are read as fingers, and the mouse, which there is the
+        # Low-level relative input mode only. On the handheld and desktop the cursor stays visible.
+        # When using relative input, the mouse, which there is the
         # BlackBerry keyboard's trackpad, moves the selection and clicks it. Relative mode keeps the hidden pointer
         # from stopping at the screen's edge. In a window, a mouse points and clicks like a finger.
-        pad = not self.window
+        pad = not self.direct
+        focused = True
+        dial, symbols, poses = None, (), []
+        start = clock()
+        next_tick = start
         if pad:
             try:
                 # Raspberry Pi OS ships pygame, where a hidden pointer and grab enable relative movement.
@@ -141,10 +175,35 @@ class SdlDisplay:
             while not self._stop.is_set():
                 self._new.wait(0.01)
                 for event in pygame.event.get():
+                    if event.type in (pygame.WINDOWFOCUSLOST, pygame.WINDOWFOCUSGAINED):
+                        if focused == (event.type == pygame.WINDOWFOCUSGAINED):
+                            continue  # SDL also announces the initial focus at startup.
+                        focused = event.type == pygame.WINDOWFOCUSGAINED
+                        down = False
+                        self._finger = None
+                        self.pointer.put("focus", 0, 0, clock())
+                        if pad:
+                            pygame.event.set_grab(focused)
+                            pygame.mouse.set_visible(not focused)
+                        if focused:
+                            with self._lock:
+                                if self._frame is None:
+                                    self._frame = self._shown
+                            self._new.set()
+                        continue
+                    if event.type == pygame.QUIT:
+                        self.pointer.put("key", "QUIT", "", clock())
+                        continue
+                    if not focused:
+                        continue
                     if event.type == pygame.KEYDOWN:
                         name = pygame.key.name(event.key).upper().replace(" ", "")
-                        name = {"RETURN": "ENTER", "ESCAPE": "ESC", "[ENTER]": "ENTER"}.get(name, name)
+                        name = {"RETURN": "ENTER", "ESCAPE": "ESC", "[ENTER]": "ENTER",
+                                "KPENTER": "ENTER", "KEYPADENTER": "ENTER"}.get(name, name)
                         char = getattr(event, "unicode", "")
+                        if getattr(event, "mod", 0) & (pygame.KMOD_CTRL | pygame.KMOD_ALT | pygame.KMOD_GUI) and not (
+                                getattr(event, "mod", 0) & pygame.KMOD_MODE):
+                            continue
                         if name in ("UP", "DOWN", "LEFT", "RIGHT", "ESC", "ENTER", "TAB", "HOME", "END",
                                     "BACKSPACE", "DELETE", "PAGEUP", "PAGEDOWN", "SPACE") or char.isprintable() and char:
                             self.pointer.put("key", name, char if char.isprintable() else "", clock())
@@ -152,7 +211,16 @@ class SdlDisplay:
                     if pad:
                         self._pad_event(pygame, event, clock)
                         continue
-                    if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+                    # Touch controllers can produce both a finger stream and an emulated
+                    # pointer. Never turn a synthesized button into an unconditional Enter.
+                    if event.type in (pygame.FINGERDOWN, pygame.FINGERMOTION, pygame.FINGERUP):
+                        self._pad_event(pygame, event, clock)
+                        continue
+                    if getattr(event, "touch", False):
+                        continue
+                    if event.type == pygame.MOUSEBUTTONDOWN and event.button == 3:
+                        self.pointer.put("key", "ESC", "", clock())
+                    elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
                         down = True
                         self.pointer.put("down", event.pos[0] * sx, event.pos[1] * sy, clock())
                     elif event.type == pygame.MOUSEMOTION and down:
@@ -161,19 +229,47 @@ class SdlDisplay:
                         down = False
                         self.pointer.put("up", event.pos[0] * sx, event.pos[1] * sy, clock())
                     elif event.type == pygame.MOUSEWHEEL:
-                        self.pointer.put("nav", 0, -event.y * NAV_WHEEL, clock())
-                if not self._new.is_set():
-                    continue
-                self._new.clear()
-                with self._lock:
-                    data, self._frame = self._frame, None
-                if data is None:
-                    continue
-                frame = pygame.image.frombuffer(data, (self.width, self.height), "RGB")
-                if surface_size != (self.width, self.height):
-                    frame = pygame.transform.smoothscale(frame, surface_size)
-                screen.blit(frame, (0, 0))
-                pygame.display.flip()
+                        self.pointer.put("nav", getattr(event, "x", 0) * NAV_WHEEL, -event.y * NAV_WHEEL, clock())
+                full = self._new.is_set()
+                if full:
+                    self._new.clear()
+                    with self._lock:
+                        packet, self._frame = self._frame, None
+                    if packet is None:
+                        continue
+                    data, dial, symbols = packet
+                    frame = pygame.image.frombuffer(data, (self.width, self.height), "RGB")
+                    if surface_size != (self.width, self.height):
+                        frame = pygame.transform.smoothscale(frame, surface_size)
+                        dial, symbols = None, ()
+                    poses = [0] * len(symbols)
+                    screen.blit(frame, (0, 0))
+                    if dial:
+                        x, y, ink = dial
+                        rect = pygame.Rect(x, y, 2 * compass.HALF + 1, 2 * compass.HALF + 1)
+                        base = Image.frombytes("RGB", rect.size, pygame.image.tostring(frame.subsurface(rect), "RGB"))
+                # Only the idle Home view opts in. Group the rim and changed symbols
+                # in one presentation, without invoking the application or moving targets.
+                if dial and focused and (full or clock() >= next_tick):
+                    elapsed = clock() - start
+                    patch = compass.glint(base, ink, elapsed)
+                    screen.blit(pygame.image.frombuffer(patch.tobytes(), rect.size, "RGB"), rect)
+                    dirty = [rect]
+                    for index, symbol in enumerate(symbols):
+                        pose = symbol.pose(elapsed)
+                        if poses[index] == pose:
+                            continue
+                        tile = symbol.draw(pose)
+                        bitmap = pygame.image.frombuffer(tile.tobytes(), tile.size, "RGB")
+                        dirty.append(screen.blit(bitmap, (symbol.x, symbol.y)))
+                        poses[index] = pose
+                    # Missed frames are skipped, never queued up after suspension.
+                    step = int(elapsed / compass.FRAME_INTERVAL) + 1
+                    next_tick = start + step * compass.FRAME_INTERVAL
+                    if not full:
+                        pygame.display.update(dirty)
+                if full:
+                    pygame.display.flip()
         finally:
             pygame.display.quit()
 
@@ -197,10 +293,12 @@ class SdlDisplay:
             return
         elif kind == pygame.MOUSEBUTTONDOWN and event.button == 1:
             self.pointer.put("press", 0, 0, clock())
+        elif kind == pygame.MOUSEBUTTONDOWN and event.button == 3:
+            self.pointer.put("key", "ESC", "", clock())
         elif kind == pygame.MOUSEMOTION:
             self.pointer.put("nav", event.rel[0], event.rel[1], clock())
         elif kind == pygame.MOUSEWHEEL:
-            self.pointer.put("nav", 0, -event.y * NAV_WHEEL, clock())
+            self.pointer.put("nav", getattr(event, "x", 0) * NAV_WHEEL, -event.y * NAV_WHEEL, clock())
 
     def close(self):
         self._stop.set()
@@ -286,7 +384,7 @@ def open_display(kind="auto", window=False):
     """The screen to draw on: "sdl", "fb", or "auto" for SDL2 with the framebuffer as the fallback."""
     if kind in ("auto", "sdl"):
         try:
-            return SdlDisplay(window=window)
+            return SdlDisplay(window=window, direct=True)
         except (OSError, ImportError) as exc:
             if kind == "sdl":
                 raise

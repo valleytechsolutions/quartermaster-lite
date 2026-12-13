@@ -6,7 +6,7 @@ it: it draws the same screens at the size of the HackberryPi and turns taps into
 import sys
 from pathlib import Path
 
-__version__ = "0.1.0"
+__version__ = "0.1.1"
 APP_NAME = "Quartermaster Lite"
 
 VENDOR = Path(__file__).resolve().parent.parent / "vendor" / "Quartermaster"

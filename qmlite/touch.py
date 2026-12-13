@@ -38,6 +38,7 @@ class Gestures:
     def __init__(self, targets=lambda: ()):
         self.targets = targets
         self.start = None
+        self.down_target = None
         self.last = None
         self.moved = 0
         self.long_sent = False
@@ -71,6 +72,12 @@ class Gestures:
 
     def feed(self, kind, x, y, at):
         out = []
+        if kind == "focus":
+            self.start = self.last = None
+            self.long_sent = False
+            self.moved = 0
+            self.slid = [0.0, 0.0, 0.0]
+            return []
         if kind == "key":
             return [Key(x, y)]
         if kind == "nav":
@@ -78,6 +85,9 @@ class Gestures:
         if kind == "press":
             return [key("ENTER")]
         if kind == "down":
+            if self.start is not None:
+                return []
+            self.down_target = self.hit(x, y)
             self.start, self.last, self.moved, self.long_sent = (x, y, at), (x, y), 0, False
             return out
         if self.start is None:
@@ -85,7 +95,7 @@ class Gestures:
         x0, y0, t0 = self.start
         if kind == "move":
             steps = int((y - y0) / ROW_STEP) - self.moved
-            if abs(y - y0) > TAP_SLOP and steps:
+            if abs(y - y0) > max(TAP_SLOP, abs(x - x0)) and steps:
                 # A finger moving up drags the list up, which shows what is further down.
                 out += [key("DOWN" if steps < 0 else "UP")] * abs(steps)
                 self.moved += steps
@@ -103,7 +113,7 @@ class Gestures:
             return [key("ESC")]
         if abs(dx) < TAP_SLOP and abs(dy) < TAP_SLOP and at - t0 <= TAP_TIME:
             name = self.hit(x, y)
-            if name:
+            if name and name == self.down_target and not self.moved:
                 out.append(key(name))
         return out
 
@@ -215,6 +225,7 @@ class LiteInput:
 
     def __init__(self, keyboard, pointer, gestures):
         self.keyboard, self.pointer, self.gestures = keyboard, pointer, gestures
+        self.translate = None
 
     def poll(self, timeout):
         keys = self._touches()
@@ -231,6 +242,8 @@ class LiteInput:
             timeout = 0
         if self.keyboard is not None:
             keys += self.keyboard.poll(0 if keys else timeout)
+        if self.translate:
+            return self.translate(keys)
         return keys
 
     def _touches(self):
@@ -245,6 +258,7 @@ class LiteInput:
         getattr(self.keyboard, "flush", lambda: None)()
         if self.pointer is not None:
             self.pointer.take()
+            self.gestures.feed("focus", 0, 0, time.monotonic())
 
     def close(self):
         if self.keyboard is not None:
