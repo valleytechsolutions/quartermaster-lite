@@ -8,7 +8,7 @@ from qmlite import boot, compass, home_icons, controls, audio, keyboard
 from quartermaster.logbook.tracker import WIFI
 from quartermaster.ui import icons, radio_screens, recon_screens, screens
 from quartermaster.ui.screens import homewifi
-from quartermaster.ui.gfx import (AMBER, BAND_COLOR, BG, CYAN, FAINT, FOOTER_H, GOLD, GOLD_INK, GREEN, LINE,
+from quartermaster.ui.gfx import (AMBER, BAND_COLOR, BG, CYAN, FAINT, FOOTER_H, GOLD, GREEN, LINE,
                                   MUTED, RED, STATUS_H, SURFACE, SURFACE_2, TEXT, Canvas, clock, font, mix, rssi_color)
 from quartermaster.ui.keys import Key
 from quartermaster.ui.screens.base import TOP, fmt_rssi, plural
@@ -516,7 +516,7 @@ class LiteUI:
     def radios(self, c, app, screen):
         shown = radio_screens.entries(app)
         screen.clamp(len(shown), len(shown))
-        descriptions = {"aircraft": "ADS-B aircraft · compatible RTL-SDR USB receiver",
+        descriptions = {"aircraft": "ADS-B aircraft · RTL-SDR or selected HackRF receiver",
                         "lora": "Meshtastic & MeshCore · supported USB LoRa radio",
                         "listen": "Receive audio · compatible RTL-SDR USB receiver",
                         "stick": "Receiver details, availability and health check"}

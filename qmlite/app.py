@@ -5,7 +5,7 @@ from PIL import Image
 from quartermaster.ui import app as qm_app, icons, screens
 from quartermaster.ui.app import App
 
-from qmlite import appliance, audio, controls, editing, hidpi, utilities
+from qmlite import aircraft_controls, appliance, audio, controls, editing, hackrf_aircraft, hidpi, preferences, utilities
 from quartermaster.ui.screens.dialogs import Picker
 from qmlite.touch import LiteInput
 from qmlite.render import LiteUI
@@ -42,6 +42,21 @@ class LiteApp(App):
         self.audio = audio.Audio()
         self._audio_busy = False
         super().__init__(*args, **kwargs)
+        aircraft_controls.install()
+        for key in hackrf_aircraft.SETTINGS:
+            self.cfg.setdefault(key, preferences.config.DEFAULTS[key])
+        original_drive = self.wardrive_factory
+
+        def make_drive(cfg, gps, **extra):
+            options = hackrf_aircraft.drive_options(cfg)
+            options.update(extra)
+            return original_drive(cfg, gps, **options)
+
+        self.wardrive_factory = make_drive
+        if kwargs.get("viewer") is None:
+            self.viewer_factory = lambda: hackrf_aircraft.viewer(
+                self.root, self.gps, self.cfg, drive=lambda: self.drive if self.wardriving else None,
+                diy=bool(self.square))
         if isinstance(self.keyboard, LiteInput):
             self.keyboard.translate = lambda keys: self.lite.translate(keys, self)
         canvas = hidpi.ScaledCanvas()
@@ -51,6 +66,17 @@ class LiteApp(App):
         self.audio.reconnect(self)
 
     def change(self, key, value):
+        if key in hackrf_aircraft.SETTINGS:
+            if self.wardriving or self.sky is not None:
+                self.toast("Stop Aircraft and the wardrive before changing receivers.")
+                return
+            if key == "adsb_source" and value not in ("auto", "hackrf"):
+                return
+            if key == "adsb_hackrf_serial" and value:
+                try:
+                    value = hackrf_aircraft.hackrf.serial_number(value)
+                except ValueError:
+                    return
         if key == "country" and (self.wardriving or self.recon_running or getattr(self, '_region_busy', False)):
             self.toast("Stop collection before changing the radio country.")
             return
@@ -72,6 +98,11 @@ class LiteApp(App):
             self.toast("Applying radio country. Please wait.")
             return False
         return super().start_wardrive(*args, **kwargs)
+
+    def stick_yields(self, then):
+        if hackrf_aircraft.enabled(self.cfg):
+            return False
+        return super().stick_yields(then)
 
     def start_recon(self):
         if self._audio_busy:

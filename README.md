@@ -20,6 +20,8 @@ The Hackberry image is configured to boot into Quartermaster Lite and includes a
 
 The image and desktop package include the full pinned Quartermaster core. GitHub's generated source archive contains a submodule pointer; use the release assets or clone with recursive submodules.
 
+The source also offers experimental [HackRF / PortaPack HRF aircraft reception](docs/hackrf.md) through an explicit receiver choice in Settings. It uses optional Linux receiver tools and keeps RTL-SDR as the default. Physical reception and sustained USB performance on the handheld remain to be accepted; this source change does not make a new release downloadable.
+
 ## Preview status
 
 The 0.1.4 candidate retains the Preview 4 fixes and adds [Q20 controls](docs/q20-controls.md), cursor editing, keyboard focus, bounded pointer-event handling and desktop resizing. Native layouts avoid drawing an unused shared frame first. The Debian package includes dependencies, a separate radio helper, profile-preserving upgrades/removal and duplicate-instance protection. Existing saved notification choices are retained; fresh Lite configurations enable all notification categories.

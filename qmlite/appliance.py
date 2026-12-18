@@ -3,6 +3,7 @@
 from quartermaster.ui.screens.settings import Settings
 
 from qmlite.utilities import TOOLS
+from qmlite import hackrf_aircraft
 
 
 class HandheldSettings(Settings):
@@ -25,6 +26,13 @@ class HandheldSettings(Settings):
             elif key == "ble":
                 help_line = "Collect Bluetooth LE advertisements with the selected BlueZ controller and supported nodes."
             self.items[i] = (key, label, choices, help_line)
+        aircraft = next(i for i, item in enumerate(self.items) if item[0] == "adsb") + 1
+        self.items[aircraft:aircraft] = [
+            ("adsb_source", "Aircraft receiver", [("auto", "Auto (RTL-SDR / system)"), ("hackrf", "HackRF (experimental)")],
+             "HackRF receives 1090 MHz only. Put PortaPack in HRF mode. Requires hackrf and compatible dump1090-fa. "
+             "The experimental 2.4 MS/s path has not been measured for sensitivity."),
+            ("adsb_hackrf_serial", "HackRF device", None,
+             "Choose the receiver by its USB serial. Only connected works when exactly one HackRF is present.")]
         self.items[:0] = [(None, "HACKBERRY CM5", None, "")] + ([
             (key, label, None, "Open %s. Close its window to return here." % label)
             for key, (label, _) in TOOLS.items()
@@ -39,10 +47,36 @@ class HandheldSettings(Settings):
 
     @staticmethod
     def value(app, key):
+        if key == "adsb_source":
+            return "HackRF (experimental)" if hackrf_aircraft.source(app.cfg) == "hackrf" else "Auto (RTL-SDR / system)"
+        if key == "adsb_hackrf_serial":
+            return hackrf_aircraft.serial(app.cfg)[-8:] or "Only connected"
         return "Open" if key in TOOLS or key in ("cm5_audio", "cm5_controls") else Settings.value(app, key)
+
+    def locked(self, app, key):
+        if key in hackrf_aircraft.SETTINGS:
+            if app.wardriving:
+                return "the wardrive"
+            if app.sky is not None:
+                return "the aircraft viewer"
+        return super().locked(app, key)
 
     def handle(self, key, app):
         name = self.items[self.index][0]
+        if name == "adsb_hackrf_serial" and key.name in ("ENTER", "SPACE", "LEFT", "RIGHT"):
+            if key.repeat:
+                return True
+            if self.locked(app, name):
+                app.toast("Stop %s to change this" % self.locked(app, name))
+                return True
+            from quartermaster.ui.screens.dialogs import Picker
+            chosen = hackrf_aircraft.serial(app.cfg)
+            choices = [("", "Only connected", "Requires exactly one HackRF")]
+            choices += [(row["serial"], row["label"], row["serial"]) for row in hackrf_aircraft.hackrf.devices()]
+            if chosen and not any(value == chosen for value, _, _ in choices):
+                choices.append((chosen, "Not connected", chosen))
+            app.push(Picker("HackRF device", choices, chosen, lambda value: app.change(name, value)))
+            return True
         if name == "cm5_controls" and key.name in ("ENTER", "SPACE", "LEFT", "RIGHT"):
             if not key.repeat and key.name not in ("LEFT", "RIGHT"):
                 from qmlite.keyboard import Controls

@@ -1,0 +1,16 @@
+# HackRF aircraft reception
+
+Quartermaster Lite can select a HackRF or a PortaPack in **HRF / HackRF USB mode** for receive-only 1090 MHz ADS-B on Linux handhelds. The existing RTL-SDR and system-feed behavior remains the default. The focused Lite adapters retain the pinned Quartermaster core and its existing log and capture formats.
+
+1. Install `hackrf_transfer` and a compatible FlightAware `dump1090-fa` or `dump1090` executable using the packages or build instructions for your distribution. The decoder must advertise file input on stdin, UC8 input, raw AVR output and `--no-fix`. Compatibility is checked only when listening starts.
+2. Connect a 1090 MHz antenna and the HackRF by USB, with a PortaPack in HRF mode. The distribution's HackRF udev rules must give your normal user USB access. Close other software using the device. Use a suitable powered USB hub if the handheld cannot supply the attached radios reliably.
+3. In **Settings**, set **Aircraft receiver** to **HackRF (experimental)**. Choose the **HackRF device** by USB serial when several are connected. **Only connected** requires exactly one receiver and retains that serial for the current session. A saved but disconnected serial remains selectable and is never replaced by a different unit.
+4. Open **Radio → Aircraft**. For wardrive logging, keep **Aircraft (ADS-B)** on Auto or On. Auto detects the selected HackRF at start or when it is connected during the drive. Stop the viewer and wardrive before changing the receiver settings.
+
+**Hardware** and **Radio** show HackRF readiness, missing tools, missing USB/HRF mode and active reception. The viewer shares a running wardrive's stream. Closing it does not stop the wardrive. Unplugging the device ends the helpers and preserves aircraft already accepted into the session; reconnecting the same serial resumes. Stop/save keeps the final accepted decoder batch and preserves the GPS/counting gate used by the existing logger.
+
+Only the HackRF receives this aircraft stream. RTL-SDR audio and checks retain their own device; their gain, frequency correction and bias-tee settings do not apply to HackRF. Reception reserves the selected HackRF by serial across Quartermaster processes under the same Linux user. Other software still relies on libusb's exclusive device access.
+
+The experimental path reads signed 8-bit IQ at **2.4 MS/s** and converts it to UC8 in bounded pipes before decoding. It creates no IQ file or network listener. Frequency is fixed at 1090 MHz, RF amplifier and antenna power are off, and LNA/VGA gains are 32 dB. The rate matches the decoder, but is below HackRF's recommended hardware sample rates. Host tests do not establish RF sensitivity or USB power behavior.
+
+Synthetic tests cover transport cleanup, held USB identity, unplug/reconnect, viewer sharing and final log preservation. Physical HackberryPi/uConsole acceptance remains necessary: compare aircraft reception with a known-good antenna, open a viewer during a drive, close it while logging continues, save and reopen the aircraft log, reconnect the USB device, and check sustained CPU load and power with the other attached radios. Keep the existing boot media while evaluating a candidate build.
