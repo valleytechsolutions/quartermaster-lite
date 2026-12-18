@@ -1,4 +1,4 @@
-QUARTERMASTER LITE 0.1.4 | DESKTOP CANDIDATE
+QUARTERMASTER LITE 0.1.5 | EXPERIMENTAL DESKTOP PREVIEW
 
 For a working HackberryPi CM5 or uConsole desktop with Python 3.11 or newer.
 Debian 12/13, Raspberry Pi OS Bookworm/Trixie and Kali Rolling are the intended
@@ -13,7 +13,7 @@ INSTALL
 
    sha256sum -c SHA256SUMS.txt
    sudo apt update
-   sudo apt install ./quartermaster-lite-desktop_0.1.4_all.deb
+   sudo apt install ./quartermaster-lite-desktop_0.1.5_all.deb
    sudo quartermaster-lite-setup-user "$USER"
 
 3. Log out of the desktop, then log back in so the new radio permissions apply.
@@ -73,6 +73,17 @@ radio choices, pacing and logs are retained. Fresh Lite profiles enable all
 supported notification categories. Unknown battery readings are hidden; valid
 readings retain the 5% save/stop behavior. On a normal desktop, use its terminal
 and browser. Image-only Terminal/Chromium shortcuts are not added.
+
+HACKRF AIRCRAFT (EXPERIMENTAL)
+Settings > Aircraft receiver can select HackRF / PortaPack HRF for receive-only
+1090 MHz ADS-B. Auto keeps the existing RTL-SDR/system-feed behavior. Install
+compatible hackrf_transfer and FlightAware dump1090-fa tools separately, use the
+distribution's HackRF USB permissions, and select HRF mode on a PortaPack. Choose
+the receiver's USB serial if several are connected. Stop the viewer and wardrive
+before changing receiver settings. See the setup guide and its acceptance checks:
+https://github.com/valleytechsolutions/quartermaster-lite/blob/v0.1.5-hackrf-preview.1/docs/hackrf.md
+This desktop preview supplies no OS image. Actual HackberryPi/uConsole reception,
+USB power, sustained CPU load and sensitivity still need physical acceptance.
 
 UPDATES AND REMOVAL
 Close Lite and install the newer .deb with apt. The package refuses upgrades
