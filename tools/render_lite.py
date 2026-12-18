@@ -30,6 +30,7 @@ def main():
     parser.add_argument("--theme", default="dark", choices=sorted(gfx.THEMES))
     parser.add_argument("--only", default="", help="comma-separated shot names to keep")
     parser.add_argument("--boot", action="store_true", help="also write the boot animation frames")
+    parser.add_argument("--appliance", action="store_true", help="show dedicated-image system shortcuts")
     args = parser.parse_args()
     only = {name for name in args.only.split(",") if name}
     out = Path(args.out)
@@ -39,8 +40,14 @@ def main():
             boot.frame(t).save(out / (name + ".png"))
     root = Path(tempfile.mkdtemp(prefix="qmlite-shots-"))
     qm.App = LiteApp
+    if args.appliance:
+        from qmlite import utilities
+        utilities.enabled = lambda: True
+        utilities.Utilities.launch = lambda *_: None  # Sample tours must never start system applications.
     qm.old_logs(root)
     app = qm.build(root, theme=args.theme)
+    app.cap.cardputer = False
+    app.cap.usb_supported = True
     count = [0]
 
     class Done(Exception):
@@ -56,6 +63,21 @@ def main():
             raise Done()
 
     try:
+        from qmlite.audio import Speakers
+        from qmlite.keyboard import Controls
+        from quartermaster.ui.recon_screens import AlertTypes, Categories
+        from quartermaster.ui.screens.dialogs import Confirm, TextInput
+        for name, screen in (("controls", Controls()), ("alert-types", AlertTypes()), ("watch-list", Categories()),
+                             ("speaker-setup", Speakers()),
+                             ("confirmation", Confirm("Save this wardrive?", "Save the current log and stop recording.",
+                                                      "Save & stop", lambda: None)),
+                             ("text-entry", TextInput("Network password", lambda _: None, initial="sample", secret=True,
+                                                      hint="Type with the physical keyboard, then tap Join.", ok="Join"))):
+            if not only or name in only:
+                app.home()
+                app.push(screen)
+                shot(name)
+        app.home()
         qm.tour(app, root, shot)
     except Done:
         pass

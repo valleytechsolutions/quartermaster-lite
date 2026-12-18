@@ -1,13 +1,12 @@
-"""Quartermaster's App, unchanged but for how a frame is put together: the CardputerZero picture is made as always
-(so every screen keeps its state, banners and toasts exactly as Quartermaster keeps them), then LiteUI draws the
-720x720 frame from it."""
+"""Quartermaster lifecycle with Lite's native layouts and a shared-screen fallback."""
 
 from PIL import Image
 
 from quartermaster.ui import app as qm_app, icons, screens
 from quartermaster.ui.app import App
 
-from qmlite import appliance, hidpi, utilities
+from qmlite import aircraft_controls, appliance, audio, controls, editing, hackrf_aircraft, hidpi, preferences, utilities
+from quartermaster.ui.screens.dialogs import Picker
 from qmlite.touch import LiteInput
 from qmlite.render import LiteUI
 
@@ -40,11 +39,79 @@ class LiteApp(App):
         qm_app.Canvas = hidpi.ScaledCanvas
         self.utilities = utilities.Utilities() if utilities.enabled() else None
         self.lite = lite or LiteUI()
+        self.audio = audio.Audio()
+        self._audio_busy = False
         super().__init__(*args, **kwargs)
+        aircraft_controls.install()
+        for key in hackrf_aircraft.SETTINGS:
+            self.cfg.setdefault(key, preferences.config.DEFAULTS[key])
+        original_drive = self.wardrive_factory
+
+        def make_drive(cfg, gps, **extra):
+            options = hackrf_aircraft.drive_options(cfg)
+            options.update(extra)
+            return original_drive(cfg, gps, **options)
+
+        self.wardrive_factory = make_drive
+        if kwargs.get("viewer") is None:
+            self.viewer_factory = lambda: hackrf_aircraft.viewer(
+                self.root, self.gps, self.cfg, drive=lambda: self.drive if self.wardriving else None,
+                diy=bool(self.square))
         if isinstance(self.keyboard, LiteInput):
             self.keyboard.translate = lambda keys: self.lite.translate(keys, self)
         canvas = hidpi.ScaledCanvas()
         self._shade = Image.new("RGBA", canvas.image.size, (0, 0, 0, 170))
+        self._region_offered = False
+        self._region_busy = False
+        self.audio.reconnect(self)
+
+    def change(self, key, value):
+        if key in hackrf_aircraft.SETTINGS:
+            if self.wardriving or self.sky is not None:
+                self.toast("Stop Aircraft and the wardrive before changing receivers.")
+                return
+            if key == "adsb_source" and value not in ("auto", "hackrf"):
+                return
+            if key == "adsb_hackrf_serial" and value:
+                try:
+                    value = hackrf_aircraft.hackrf.serial_number(value)
+                except ValueError:
+                    return
+        if key == "country" and (self.wardriving or self.recon_running or getattr(self, '_region_busy', False)):
+            self.toast("Stop collection before changing the radio country.")
+            return
+        super().change(key, value)
+        if key == "country" and self.utilities is not None:
+            from qmlite import region
+            if region.HELPER.is_file():
+                region.apply(self, value)
+
+    def push(self, screen):
+        editing.attach(screen)
+        return super().push(screen)
+
+    def start_wardrive(self, *args, **kwargs):
+        if self._audio_busy:
+            self.toast("Speaker setup is finishing. Please wait.")
+            return False
+        if self._region_busy:
+            self.toast("Applying radio country. Please wait.")
+            return False
+        return super().start_wardrive(*args, **kwargs)
+
+    def stick_yields(self, then):
+        if hackrf_aircraft.enabled(self.cfg):
+            return False
+        return super().stick_yields(then)
+
+    def start_recon(self):
+        if self._audio_busy:
+            self.toast("Speaker setup is finishing. Please wait.")
+            return
+        if self._region_busy:
+            self.toast("Applying radio country. Please wait.")
+            return
+        return super().start_recon()
 
     def save_low(self, level):
         """Use the core's 5% timer and charging guard, then finish the current file."""
@@ -70,11 +137,21 @@ class LiteApp(App):
             self.toast("Battery %d%%. Stopped. No log." % level, qm_app.AMBER, 10)
 
     def open(self, name):
-        if self.utilities is not None and name == "Settings":
+        if name == "Settings":
             self.home()
-            self.push(appliance.HandheldSettings(diy=bool(self.square), updates=self.updates is not None))
+            self.push(appliance.HandheldSettings(utilities=self.utilities is not None,
+                                                updates=self.updates is not None))
             return
         return super().open(name)
+
+    def shutdown(self):
+        self.audio.close()
+        return super().shutdown()
+
+    def preview(self, tone):
+        super().preview(tone)
+        if self.toast_text == "No speaker found":
+            self.toast("No audio output. Open Settings → Speakers & audio.", qm_app.AMBER, 7)
 
     def compose(self):
         if self.utilities is not None and self.utilities.children:
@@ -86,6 +163,29 @@ class LiteApp(App):
                     import time
                     self.screen.started = time.monotonic()
             return self.lite.render(self, None, ())
+        if not self._region_offered and isinstance(self.screen, screens.Home) and self.utilities is not None:
+            from qmlite import region
+            self._region_offered = True
+            if region.HELPER.is_file() and not self.cfg.get("country_set"):
+                from quartermaster.system.config import COUNTRIES
+                self.push(Picker("Your radio country", [(code, label, "") for code, label in COUNTRIES if code != "01"],
+                                 self.cfg.get("country"), lambda code: self.change("country", code)))
+        top = self.screen
+        native_modal = isinstance(top, (Picker,) + controls.NATIVE)
+        if self.lite.native(top, self) and (not isinstance(top, screens.Modal) or native_modal):
+            # Native layouts do not use the shared frame. Preserve App.compose's banner
+            # bookkeeping, including the grace interval used by mute/dismiss keys.
+            if native_modal:
+                under = next(s for s in reversed(self.stack) if not isinstance(s, screens.Modal))
+                if isinstance(under, screens.Wardrive) and self.drive is not None:
+                    under.notices(self, self.drive.status())
+            shown = self.banners()
+            if shown:
+                self._banners, self._banners_gone, self._banners_on = shown, None, top
+            elif self._banners and self._banners_gone is None:
+                import time
+                self._banners_gone = time.monotonic()
+            return self.lite.render(self, None, shown)
         picture = super().compose()
         return self.lite.render(self, picture, self.banners())
 

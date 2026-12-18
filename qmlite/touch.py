@@ -1,8 +1,8 @@
 """Keys and touch, read together and handed to Quartermaster as the keys the CardputerZero sends.
 
-SDL supplies key presses while the app has focus. The framebuffer fallback uses the Linux evdev reader. Touch never needs logic of its own: a tap on something drawn
-as a target is that target's key, a drag up or down is UP or DOWN once for each row it travels, and a swipe to the
-right is Esc, back.
+SDL supplies key presses while the app has focus. The framebuffer fallback uses the Linux evdev reader.
+Taps invoke the existing screen actions. Lists expose viewport scrolling for swipes, the wheel and scrollbar
+dragging; other screens retain key navigation. A rightward swipe goes back.
 """
 
 import os
@@ -35,13 +35,18 @@ def key(name):
 class Gestures:
     """Turns (kind, x, y, seconds) into keys. `targets` gives [(box, key name)] for what is on screen now."""
 
-    def __init__(self, targets=lambda: ()):
+    def __init__(self, targets=lambda: (), scroll=lambda: None):
         self.targets = targets
+        self.scroll = scroll
+        self.drag_scroll = None
+        self.bar_offset = None
+        self.dragged = False
         self.start = None
         self.down_target = None
         self.last = None
         self.moved = 0
         self.long_sent = False
+        self.mouse = False
         self.slid = [0.0, 0.0, 0.0]  # trackpad x, y, and when it last moved
 
     def hit(self, x, y):
@@ -72,60 +77,109 @@ class Gestures:
 
     def feed(self, kind, x, y, at):
         out = []
+        mouse = kind.startswith("mouse_")
+        if mouse:
+            kind = kind[6:]
         if kind == "focus":
             self.start = self.last = None
             self.long_sent = False
             self.moved = 0
             self.slid = [0.0, 0.0, 0.0]
+            self.drag_scroll = None
+            self.bar_offset = None
             return []
-        if kind == "key":
-            return [Key(x, y)]
+        if kind in ("key", "repeat"):
+            return [Key(x, y, repeat=kind == "repeat")]
         if kind == "nav":
             return self.nav(x, y, at)
+        if kind == "wheel":
+            if self.scroll() is not None and y:
+                return [Key("LIST_ROWS", str(int(-y)))]
+            # A wheel must not change a setting or cycle a modal selection.
+            return []
         if kind == "press":
             return [key("ENTER")]
         if kind == "down":
             if self.start is not None:
                 return []
             self.down_target = self.hit(x, y)
+            self.mouse = mouse
             self.start, self.last, self.moved, self.long_sent = (x, y, at), (x, y), 0, False
+            self.dragged = False
+            self.drag_scroll = self.scroll()
+            self.bar_offset = None
+            info = self.drag_scroll
+            if info is not None:
+                left, top, right, bottom = info["box"]
+                if not (top <= y <= bottom):
+                    self.drag_scroll = None
+                elif left <= x <= right:
+                    thumb_y, thumb_h = info["thumb"]
+                    self.bar_offset = y - thumb_y if thumb_y <= y <= thumb_y + thumb_h else thumb_h / 2
+                    self.dragged = True
+                    return self._bar(y)
             return out
         if self.start is None:
             return out
+        if mouse != self.mouse:
+            return out
         x0, y0, t0 = self.start
         if kind == "move":
+            if self.bar_offset is not None:
+                return self._bar(y)
+            if self.mouse:
+                # Pointer movement never becomes navigation. Only the scrollbar drags.
+                if max(abs(x - x0), abs(y - y0)) > TAP_SLOP:
+                    self.dragged = True
+                return []
+            if max(abs(x - x0), abs(y - y0)) > TAP_SLOP:
+                self.dragged = True
+            if self.drag_scroll is not None and abs(y - y0) > max(TAP_SLOP, abs(x - x0)):
+                steps = int((y0 - y) / self.drag_scroll["row"])
+                if steps != self.moved:
+                    self.moved = steps
+                    return [Key("LIST_TOP", str(self.drag_scroll["top"] + steps))]
+                return []
             steps = int((y - y0) / ROW_STEP) - self.moved
             if abs(y - y0) > max(TAP_SLOP, abs(x - x0)) and steps:
                 # A finger moving up drags the list up, which shows what is further down.
                 out += [key("DOWN" if steps < 0 else "UP")] * abs(steps)
                 self.moved += steps
             self.last = (x, y)
-            if not self.long_sent and abs(x - x0) < TAP_SLOP and abs(y - y0) < TAP_SLOP and at - t0 >= LONG_PRESS:
+            if not self.dragged and not self.long_sent and abs(x - x0) < TAP_SLOP and abs(y - y0) < TAP_SLOP and at - t0 >= LONG_PRESS:
                 self.long_sent = True
-                out.append(key("TAB"))
+                out.append(key("CONTEXT"))
             return out
         # up
         self.start = None
-        if self.long_sent:
+        if self.long_sent or self.bar_offset is not None:
+            self.bar_offset = None
             return out
         dx, dy = x - x0, y - y0
-        if dx > SWIPE_BACK and abs(dy) < dx / 2:
+        if not self.mouse and dx > SWIPE_BACK and abs(dy) < dx / 2 and not self.moved:
             return [key("ESC")]
-        if abs(dx) < TAP_SLOP and abs(dy) < TAP_SLOP and at - t0 <= TAP_TIME:
+        if abs(dx) < TAP_SLOP and abs(dy) < TAP_SLOP and (self.mouse or at - t0 <= TAP_TIME):
             name = self.hit(x, y)
-            if name and name == self.down_target and not self.moved:
+            if name and name == self.down_target and not self.moved and not self.dragged:
                 out.append(key(name))
         return out
 
+    def _bar(self, y):
+        info = self.drag_scroll
+        _, top, _, bottom = info["box"]
+        span = max(1, bottom - top - info["thumb"][1])
+        fraction = max(0, min(1, (y - self.bar_offset - top) / span))
+        return [Key("LIST_TOP", str(round(fraction * (info["count"] - info["visible"]))))]
+
     def held(self, now):
         """A finger held still long enough is a long press, even before it moves or lifts."""
-        if self.start is None or self.long_sent:
+        if self.start is None or self.mouse or self.long_sent or self.dragged:
             return []
         x0, y0, t0 = self.start
         x, y = self.last
         if abs(x - x0) < TAP_SLOP and abs(y - y0) < TAP_SLOP and now - t0 >= LONG_PRESS:
             self.long_sent = True
-            return [key("TAB")]
+            return [key("CONTEXT")]
         return []
 
 

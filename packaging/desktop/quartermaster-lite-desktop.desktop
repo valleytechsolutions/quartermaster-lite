@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=Quartermaster Lite
+Comment=Wardriving with a keyboard, pointer and touchscreen
+Exec=/usr/bin/quartermaster-lite-desktop --window
+TryExec=/usr/bin/quartermaster-lite-desktop
+Icon=quartermaster-lite
+Terminal=false
+Categories=Network;Utility;
+StartupWMClass=quartermaster-lite
+Actions=Fullscreen;
+
+[Desktop Action Fullscreen]
+Name=Open full screen
+Exec=/usr/bin/quartermaster-lite-desktop

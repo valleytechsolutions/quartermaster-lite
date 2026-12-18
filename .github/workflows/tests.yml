@@ -1,0 +1,83 @@
+name: Handheld tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.11', '3.13']
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          submodules: recursive
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install test dependencies
+        run: python -m pip install pillow==11.1.0 numpy==2.2.4 pygame==2.6.1 pyserial pyyaml pytest
+      - name: Interface and installer tests
+        env:
+          SDL_VIDEODRIVER: dummy
+          SDL_AUDIODRIVER: dummy
+          PYGAME_HIDE_SUPPORT_PROMPT: '1'
+        run: python -m pytest -q tests
+      - name: Render handheld screens
+        run: python tools/render_lite.py --appliance --out build/screens --only home,settings,radio,hardware,home-wifi,wardrive,alert-types,watch-list,speaker-setup,confirmation,text-entry,controls
+      - name: Compare UI composition CPU
+        run: python tools/benchmark_ui.py --out build/ui-benchmark.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: matrix.python == '3.13'
+        with:
+          name: handheld-screens
+          path: |
+            build/screens/*.png
+            build/ui-benchmark.json
+
+  desktop:
+    runs-on: ubuntu-24.04
+    container: ${{ matrix.image }}
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [debian:bookworm, debian:trixie, kalilinux/kali-rolling]
+    steps:
+      - name: Prepare container
+        run: apt-get update && apt-get install -y git ca-certificates python3 dpkg-dev desktop-file-utils
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          submodules: recursive
+      - name: Build, install, upgrade and remove desktop package
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          python3 tools/build_desktop.py
+          apt-get install -y ./build/quartermaster-lite-desktop_*_all.deb
+          desktop-file-validate /usr/share/applications/quartermaster-lite-desktop.desktop
+          useradd -m -s /bin/bash lite-test
+          quartermaster-lite-setup-user lite-test
+          runuser -u lite-test -- /usr/bin/quartermaster-lite-desktop --version
+          sh tools/test_desktop_package.sh
+      - name: Stage download instructions and checksum
+        run: |
+          cp INSTALL.txt install-desktop.py build/
+          cd build
+          sha256sum *.deb > SHA256SUMS.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: matrix.image == 'debian:trixie'
+        with:
+          name: quartermaster-lite-desktop
+          path: |
+            build/*.deb
+            build/SHA256SUMS.txt
+            build/INSTALL.txt
+            build/install-desktop.py

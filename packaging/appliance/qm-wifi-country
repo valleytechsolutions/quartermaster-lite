@@ -1,0 +1,12 @@
+#!/bin/sh
+set -eu
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+test "$(id -u)" = 0
+test "$#" = 1
+case "$1" in [A-Z][A-Z]) ;; *) exit 2 ;; esac
+grep -q "^$1[[:space:]]" /usr/share/zoneinfo/iso3166.tab
+# Select the real operating country; the kernel still enforces driver and channel restrictions.
+iw reg set "$1"
+printf 'REGDOMAIN=%s\n' "$1" > /etc/default/crda
+printf 'options cfg80211 ieee80211_regdom=%s\n' "$1" > /etc/modprobe.d/quartermaster-country.conf
+raspi-config nonint do_wifi_country "$1"

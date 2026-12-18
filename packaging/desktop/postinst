@@ -1,0 +1,14 @@
+#!/bin/sh
+set -eu
+if [ "$1" = configure ]; then
+    for group in quartermaster-radio quartermaster-usbreset; do
+        getent group "$group" >/dev/null || addgroup --system "$group"
+    done
+    if [ -d /run/systemd/system ]; then
+        systemctl daemon-reload
+        systemctl enable --now quartermaster-lite-radio.socket
+        systemctl try-restart quartermaster-lite-radio.service
+    fi
+    if command -v udevadm >/dev/null; then udevadm control --reload-rules || true; fi
+    echo 'Next: sudo quartermaster-lite-setup-user "$USER", then log out and back in.'
+fi

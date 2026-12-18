@@ -1,0 +1,14 @@
+#!/bin/sh
+set -eu
+case "$1" in
+    install|upgrade)
+        if [ -f /etc/quartermaster-lite/appliance ]; then
+            echo 'This dedicated image has Lite built in. Use its image update, not the desktop package.' >&2
+            exit 1
+        fi
+        if pgrep -f 'python3.*-m qmlite' >/dev/null; then
+            echo 'Save any drive and close Quartermaster Lite before installing or upgrading.' >&2
+            exit 1
+        fi
+        ;;
+esac

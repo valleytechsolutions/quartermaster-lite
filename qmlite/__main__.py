@@ -47,13 +47,20 @@ def main(argv=None):
         print("Quartermaster Lite %s (Quartermaster %s)" % (qmlite.__version__, engine))
         return 0
 
+    from qmlite import desktop
+    desktop.configure()
     from quartermaster.system import config, power
-    from qmlite import battery
+    from qmlite import battery, preferences
     battery.install(power)
-    cfg = config.load()
+    cfg = preferences.load()
     if cfg.get("gps_source") == "/dev/ttyS0":
         cfg["gps_source"] = "auto"  # A setting carried over from a Cardputer's Cap / Grove connector.
     with ExitStack() as cleanup:
+        try:
+            cleanup.enter_context(desktop.Instance(config.PATH))
+        except desktop.AlreadyRunning as exc:
+            print(str(exc), file=sys.stderr)
+            return 3
         from qmlite.display import open_display
         from qmlite.render import LiteUI
         from qmlite.touch import Gestures, open_input
@@ -61,7 +68,7 @@ def main(argv=None):
         try:
             display = open_display(args.display, window=args.window)
             cleanup.callback(display.close)
-            keyboard = open_input(display, Gestures(lambda: lite.targets))
+            keyboard = open_input(display, Gestures(lambda: lite.targets, lambda: lite.scroll))
             cleanup.callback(keyboard.close)
         except (OSError, ImportError) as exc:
             print("Cannot open the screen or the keyboard: %s" % exc, file=sys.stderr)
@@ -72,7 +79,7 @@ def main(argv=None):
             intro = Intro(display)
             cleanup.callback(intro.stop)
 
-        from quartermaster.lora import sx1262
+        from quartermaster.lora import radios, sx1262
         from quartermaster.system import faults, hardware
         from quartermaster.logbook import wigle
         from quartermaster.modes.engine import DEFAULT_ROOT
@@ -92,7 +99,8 @@ def main(argv=None):
         cleanup.callback(worker.join, 3)
         cleanup.callback(stopped.set)
         app = LiteApp(display, keyboard, gps, cfg, root=DEFAULT_ROOT, splash=not args.no_splash, intro=intro,
-                      hw=HardwareWatch(gps_ports=gps_ports), cap=sx1262.Cap(rails, cardputer=False),
+                      hw=HardwareWatch(gps_ports=gps_ports),
+                      cap=radios.Lora(sx1262.Cap(rails, cardputer=False), usb_supported=True),
                       updates=updates.check, lite=lite)
         wigle.prune_empty(app.logs_dir)
 
