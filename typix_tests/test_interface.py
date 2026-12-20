@@ -150,6 +150,26 @@ def test_usb_node_rows_are_touchable(app, tmp_path):
     assert len(app.lite.bindings) == min(len(app.screen.rows(app)), app.screen.VISIBLE)
 
 
+def test_sidebar_keeps_the_parent_section_on_nested_pages(app):
+    from PIL import ImageColor
+    from quartermaster.ui.gfx import GOLD
+    from quartermaster.ui.screens.nodes import Nodes
+    from qtypix.render import NAV
+    for name in ("Node", "Settings", "Hardware", "Logs", "Stats", "Radio", "Recon", "Wardrive"):
+        app.navigate(name)
+        if name == "Node":
+            app.push(Nodes())
+        elif name == "Settings":
+            app.push(ShortcutSettings())
+        elif name == "Hardware":
+            app.push(RadioAssignments())
+        image = app.compose()
+        expected = ImageColor.getrgb(GOLD) if isinstance(GOLD, str) else GOLD
+        assert image.getpixel((100, 97 + NAV.index(name) * 62))[:3] == expected
+    app.home()
+    assert app.lite.section(app) == "Home"
+
+
 def test_device_health_preview_reaches_player(app, monkeypatch):
     from qtypix.settings import DeviceHealth
     previews = []

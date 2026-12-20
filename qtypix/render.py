@@ -53,6 +53,29 @@ class TypixUI(LiteUI):
                GOLD if selected else TEXT, width=box[2] - box[0] - 22, anchor="mm")
         self.callback(box, action)
 
+    @staticmethod
+    def section(app):
+        from quartermaster.ui.node_screen import NodeMenu
+        from quartermaster.ui.stats_screen import StatsPages
+        from quartermaster.ui.recon_screens import Recon
+        routes = (
+            ((Standby, screens.Wardrive, screens.Summary), "Wardrive"),
+            ((Settings, ShortcutSettings, DeviceHealth, RadioAssignments, HomeWifi, MySounds), "Settings"),
+            ((screens.Hardware,), "Hardware"),
+            ((screens.Logs, screens.LogDetail, screens.LogReport), "Logs"),
+            ((NodeMenu, screens.Nodes, screens.NodeDetail, screens.Pairing), "Node"),
+            ((radio_screens.RadioMenu,), "Radio"),
+            ((StatsPages,), "Stats"),
+            ((Recon,), "Recon"),
+        )
+        # Keep the originating section while a detail page or picker is open.
+        # Screen titles are translated and need not match a navigation label.
+        for page in app.stack[1:]:
+            for classes, name in routes:
+                if isinstance(page, classes):
+                    return name
+        return "Home" if isinstance(app.screen, screens.Home) else None
+
     def chrome(self, c, app, modal):
         c.rect((0, 0, WIDTH, 76), fill=SURFACE)
         c.paste(c.art("quartermaster-logo-dark.png", (52, 40)), (20, 17))
@@ -75,10 +98,10 @@ class TypixUI(LiteUI):
             self.button(c, (810, 14, 898, 62), "Back", lambda: controls.send(app.screen, app, "ESC"))
         self.button(c, (910, 14, 1004, 62), "More", lambda: controls.actions(self, app, app.screen))
         c.line((196, 94, 196, 740), fill=LINE)
+        section = self.section(app)
         for index, name in enumerate(NAV):
             y = 97 + index * 62
-            active = name == "Home" and isinstance(app.screen, screens.Home) or \
-                name.upper() == getattr(app.screen, "title", "")
+            active = name == section
             box = (12, y, 184, y + 51)
             if modal:
                 c.text((28, y + 25), "Nodes" if name == "Node" else name, self.small, MUTED, anchor="lm")
@@ -163,8 +186,10 @@ class TypixUI(LiteUI):
         c.text((LEFT + 24, 119), "FIELD CONSOLE", self.mono, GOLD)
         c.text((LEFT + 24, 160), title, font("display", 39), TEXT, width=565)
         c.text((LEFT + 24, 219), detail, self.small, MUTED, width=590)
-        c.text((LEFT + 24, 260), "%d Wi-Fi adapters  ·  %d Bluetooth controllers" %
-               (len(app.hw.adapters), len(app.hw.bluetooth)), self.tiny, MUTED)
+        adapters, controllers = len(app.hw.adapters), len(app.hw.bluetooth)
+        c.text((LEFT + 24, 260), "%d Wi-Fi adapter%s  ·  %d Bluetooth controller%s" %
+               (adapters, "" if adapters == 1 else "s", controllers, "" if controllers == 1 else "s"),
+               self.tiny, MUTED)
         # Static native logo; no animation work is added to collection threads.
         c.paste(c.art("quartermaster-logo-dark.png", (116, 86)), (862, 147))
         descriptions = {"Wardrive": "Live survey & logging", "Recon": "Observations & alerts", "Logs": "Saved sessions",

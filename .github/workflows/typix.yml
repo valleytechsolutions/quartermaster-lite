@@ -48,7 +48,7 @@ jobs:
           mkdir -p tests/vendor
           curl -fsSL --retry 3 https://raw.githubusercontent.com/CardputerZero/packages/5d55615e69cda109bdf20ea4a8e69c528bc19374/.github/scripts/install_path_policy.py -o tests/vendor/install_path_policy.py
           package=$(python tools/build_deb.py --out build)
-          QUARTERMASTER_STORE_DEB="$package" python -m pytest -q -rs tests
+          QUARTERMASTER_STORE_DEB="$package" python -m pytest -q -rs --durations=12 tests
       - name: Build Typix package
         run: python tools/build_typix.py --out build
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
