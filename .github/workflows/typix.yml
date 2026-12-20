@@ -2,12 +2,14 @@ name: Typix validation
 
 on:
   pull_request:
-  push:
-    branches: [feature/typixdeck]
   workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: typix-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   application:
@@ -101,12 +103,12 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y gcc-arm-none-eabi binutils-arm-none-eabi libnewlib-arm-none-eabi libhidapi-hidraw0
-          python -m pip install -r build/qmk/requirements.txt
+          python -m pip install qmk==1.2.0 -r build/qmk/requirements.txt
           git -C build/qmk submodule update --init lib/chibios lib/chibios-contrib lib/printf
       - name: Compile the manufacturer's baseline
         working-directory: build/qmk
         run: |
-          ./bin/qmk compile -kb keebdeck_6r11c -km default
+          qmk compile -kb keebdeck_6r11c -km default
           arm-none-eabi-size .build/keebdeck_6r11c_default.elf
       - name: Apply and compile the optional app-key bank
         run: |
@@ -115,7 +117,7 @@ jobs:
           git -C "$board" apply --check "$GITHUB_WORKSPACE/hardware/typix-keyboard/board-hook.patch"
           git -C "$board" apply "$GITHUB_WORKSPACE/hardware/typix-keyboard/board-hook.patch"
           cd build/qmk
-          ./bin/qmk compile -kb keebdeck_6r11c -km default
+          qmk compile -kb keebdeck_6r11c -km default
           arm-none-eabi-size .build/keebdeck_6r11c_default.elf
           sha256sum keebdeck_6r11c_default.bin
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
