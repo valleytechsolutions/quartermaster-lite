@@ -102,7 +102,7 @@ jobs:
       - name: Install build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y gcc-arm-none-eabi binutils-arm-none-eabi libnewlib-arm-none-eabi libhidapi-hidraw0
+          sudo apt-get install -y gcc-arm-none-eabi binutils-arm-none-eabi libnewlib-arm-none-eabi libhidapi-hidraw0 dfu-util
           python -m pip install qmk==1.2.0 -r build/qmk/requirements.txt
           git -C build/qmk submodule update --init lib/chibios lib/chibios-contrib lib/printf lib/lufa
       - name: Compile the manufacturer's baseline
