@@ -33,7 +33,10 @@ def test_package_stages_current_core_and_separate_profile(tmp_path):
     assert not {"python3-spidev", "python3-smbus", "python3-libgpiod"} & packages
     assert not any((tree / path).exists() for path in ("home", "boot", "etc/asound.conf"))
     for name in ("preinst", "postinst", "prerm", "postrm"):
+        assert b"\r\n" not in (tree / "DEBIAN" / name).read_bytes()
         subprocess.run(["sh", "-n", str(tree / "DEBIAN" / name)], check=True)
+    assert b"\r\n" not in (tree / "usr/bin/quartermaster-typix").read_bytes()
+    assert b"\r\n" not in (tree / "usr/sbin/quartermaster-typix-setup-user").read_bytes()
 
 
 def test_existing_products_are_not_modified():
