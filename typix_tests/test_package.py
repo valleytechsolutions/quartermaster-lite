@@ -24,6 +24,13 @@ def test_package_stages_current_core_and_separate_profile(tmp_path):
     assert "SocketGroup=quartermaster-radio" in socket
     control = (tree / "DEBIAN/control").read_text()
     assert "Version: 0.1.0~preview1" in control
+    depends = next(line for line in control.splitlines() if line.startswith("Depends: "))
+    packages = {item.strip().split()[0] for item in depends.removeprefix("Depends: ").split(",")}
+    # A clean install must support the formats and USB receivers exposed by the UI,
+    # including when the administrator disables apt's optional recommendations.
+    assert {"ffmpeg", "python3-cryptography", "rtl-sdr", "usb-modeswitch",
+            "iproute2", "ca-certificates"} <= packages
+    assert not {"python3-spidev", "python3-smbus", "python3-libgpiod"} & packages
     assert not any((tree / path).exists() for path in ("home", "boot", "etc/asound.conf"))
     for name in ("preinst", "postinst", "prerm", "postrm"):
         subprocess.run(["sh", "-n", str(tree / "DEBIAN" / name)], check=True)

@@ -58,8 +58,8 @@ Maintainer: valleytechsolutions <178694271+valleytechsolutions@users.noreply.git
 Section: net
 Priority: optional
 Installed-Size: {size}
-Depends: python3 (>= 3.11), python3-pil, python3-pygame, python3-numpy, python3-serial, python3-dbus, iw, wireless-tools, network-manager, bluez, alsa-utils, pulseaudio-utils, libusb-1.0-0, adduser, udev, systemd, procps
-Recommends: rtl-sdr, libasound2-plugins, pipewire-bin
+Depends: python3 (>= 3.11), python3-pil, python3-pygame, python3-numpy, python3-serial, python3-dbus, python3-cryptography, iw, iproute2, wireless-tools, network-manager, bluez, alsa-utils, pulseaudio-utils, ffmpeg, rtl-sdr, usb-modeswitch, libusb-1.0-0, ca-certificates, adduser, udev, systemd, procps
+Recommends: libasound2-plugins, pipewire-bin
 Suggests: pipewire-alsa, libspa-0.2-bluetooth, firmware-mediatek, firmware-realtek
 Homepage: https://github.com/valleytechsolutions/quartermaster-lite
 Description: Quartermaster interface for Linux handheld desktops

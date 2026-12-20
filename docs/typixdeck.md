@@ -47,6 +47,10 @@ applications against the same physical radio simultaneously.
 The dependency list targets Debian 13/Trixie ARM64. Other Debian/Kali desktops need
 the correct Typix board support and remain unverified. This is an application package,
 not a ready-to-flash OS image.
+The package requires the MP3 decoder, RTL-SDR tools and USB mode-switch support used
+by the existing sound library and receiver integrations. Radio-specific kernel drivers
+and firmware still come from the operating system; a package cannot add missing radio
+bands or make every USB adapter compatible.
 
 ## Controls
 

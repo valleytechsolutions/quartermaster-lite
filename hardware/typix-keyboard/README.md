@@ -32,10 +32,14 @@ cc -std=c11 -Wall -Wextra -Werror router_test.c -o router-test
 ./router-test
 ```
 
-This verifies event routing, not firmware size, USB enumeration, electrical behavior,
-the ESP32's reaction or recovery. A complete QMK binary build and a physical test of
-all six buttons, modifier order, display switching, volume, brightness, backlight
-and DFU remain required. No flash command is included in the application workflow.
+This verifies event routing. The separate keyboard CI job compiles both the unchanged
+manufacturer board and this overlay against QMK 0.29.0 at
+`75a037d2f0f9c54bad8e2f68ae82134559c92f22`, reports firmware size and uploads an
+explicitly unflashed candidate. Check that job's result for the exact source revision.
+A successful build does not verify USB enumeration, electrical behavior, the ESP32's
+reaction or recovery. A physical test of all six buttons, modifier order, display
+switching, volume, brightness, backlight and DFU remains required. No flash command
+is included in the application workflow.
 
 The original board implementation is copyright eggfly / TypixDeck and licensed
 GPL-2.0-or-later. The overlay retains that license. See the

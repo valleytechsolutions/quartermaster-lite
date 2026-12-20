@@ -77,3 +77,50 @@ jobs:
           quartermaster-typix-setup-user typix-test
           runuser -u typix-test -- /usr/bin/quartermaster-typix --version
           sh tools/test_typix_package.sh
+
+  keyboard:
+    name: Optional keyboard firmware build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.11'
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          repository: qmk/qmk_firmware
+          ref: 75a037d2f0f9c54bad8e2f68ae82134559c92f22
+          path: build/qmk
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          repository: TypixNode/TypixDeck-keyboard-firmware
+          ref: e7832754567bc008b9e117d728794d9f9f75278a
+          path: build/qmk/keyboards/keebdeck_6r11c
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-arm-none-eabi binutils-arm-none-eabi libnewlib-arm-none-eabi libhidapi-hidraw0
+          python -m pip install -r build/qmk/requirements.txt
+          git -C build/qmk submodule update --init lib/chibios lib/chibios-contrib lib/printf
+      - name: Compile the manufacturer's baseline
+        working-directory: build/qmk
+        run: |
+          ./bin/qmk compile -kb keebdeck_6r11c -km default
+          arm-none-eabi-size .build/keebdeck_6r11c_default.elf
+      - name: Apply and compile the optional app-key bank
+        run: |
+          board=build/qmk/keyboards/keebdeck_6r11c
+          cp hardware/typix-keyboard/shortcut_router.h "$board/"
+          git -C "$board" apply --check "$GITHUB_WORKSPACE/hardware/typix-keyboard/board-hook.patch"
+          git -C "$board" apply "$GITHUB_WORKSPACE/hardware/typix-keyboard/board-hook.patch"
+          cd build/qmk
+          ./bin/qmk compile -kb keebdeck_6r11c -km default
+          arm-none-eabi-size .build/keebdeck_6r11c_default.elf
+          sha256sum keebdeck_6r11c_default.bin
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: typix-keyboard-unflashed-candidate
+          path: |
+            build/qmk/keebdeck_6r11c_default.bin
+            hardware/typix-keyboard/README.md
