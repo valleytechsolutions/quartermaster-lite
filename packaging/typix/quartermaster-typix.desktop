@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=Quartermaster Typix
+Comment=Wardriving with a keyboard, pointer and touchscreen
+Exec=/usr/bin/quartermaster-typix --window
+TryExec=/usr/bin/quartermaster-typix
+Icon=quartermaster-typix
+Terminal=false
+Categories=Network;Utility;
+StartupWMClass=quartermaster-typix
+Actions=Fullscreen;
+
+[Desktop Action Fullscreen]
+Name=Open full screen
+Exec=/usr/bin/quartermaster-typix

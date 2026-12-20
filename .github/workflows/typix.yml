@@ -1,0 +1,78 @@
+name: Typix validation
+
+on:
+  pull_request:
+  push:
+    branches: [feature/typixdeck]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  application:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - python: '3.11'
+            packages: pillow==9.4.0 numpy==1.24.2
+          - python: '3.13'
+            packages: pillow==11.1.0 numpy==2.2.4
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          submodules: recursive
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m pip install ${{ matrix.packages }} pygame==2.6.1 pyserial pyyaml pytest pyflakes cryptography
+      - name: Lint Typix changes
+        run: python -m pyflakes qtypix typix_tests tools/build_typix.py tools/render_typix.py tools/benchmark_typix.py
+      - name: Platform, input, package and keyboard routing tests
+        env:
+          SDL_VIDEODRIVER: dummy
+          SDL_AUDIODRIVER: dummy
+        run: python -m pytest -q typix_tests
+      - name: Render Typix interface
+        run: python tools/render_typix.py --out build/typix-screens --tour
+      - name: Measure synthetic composition cost
+        run: python tools/benchmark_typix.py --out build/typix-benchmark.json
+      - name: Validate the pinned collection core
+        working-directory: vendor/Quartermaster-Typix
+        run: |
+          mkdir -p tests/vendor
+          curl -fsSL --retry 3 https://raw.githubusercontent.com/CardputerZero/packages/5d55615e69cda109bdf20ea4a8e69c528bc19374/.github/scripts/install_path_policy.py -o tests/vendor/install_path_policy.py
+          package=$(python tools/build_deb.py --out build)
+          QUARTERMASTER_STORE_DEB="$package" python -m pytest -q tests
+      - name: Build Typix package
+        run: python tools/build_typix.py --out build
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: matrix.python == '3.13'
+        with:
+          name: quartermaster-typix-preview
+          path: |
+            build/quartermaster-typix_*.deb
+            build/typix-screens/*.png
+            build/typix-benchmark.json
+
+  package:
+    runs-on: ubuntu-24.04
+    container: debian:trixie
+    steps:
+      - run: apt-get update && apt-get install -y git ca-certificates python3 dpkg-dev desktop-file-utils
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          submodules: recursive
+      - name: Install, upgrade and remove in a disposable container
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          python3 tools/build_typix.py --out build
+          apt-get install -y ./build/quartermaster-typix_*_all.deb
+          desktop-file-validate /usr/share/applications/quartermaster-typix.desktop
+          useradd -m -s /bin/bash typix-test
+          quartermaster-typix-setup-user typix-test
+          runuser -u typix-test -- /usr/bin/quartermaster-typix --version
+          sh tools/test_typix_package.sh

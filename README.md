@@ -1,5 +1,10 @@
 # Quartermaster Lite
 
+An isolated [Quartermaster Typix development preview](docs/typixdeck.md) adds a
+1024 × 768 application for the standard TypixDeck, using its own package, settings
+and Quartermaster 1.5.11 core pin. Physical Typix acceptance is pending. The existing
+Hackberry and uConsole application below retains its current core and launcher.
+
 Quartermaster Lite adapts the [Quartermaster 1.5.2](https://github.com/valleytechsolutions/Quartermaster/releases/tag/v1.5.2) application for handheld Raspberry Pi systems. The HackberryPi CM5 has a dedicated 720 × 720 screen layout with direct touch navigation, Q20 keyboard and trackpad input, a session dashboard, animated Home icons, GPS and battery status, and the same bundled Quartermaster collection and alert code. An active drive starts after a valid GPS fix. With a valid battery reading, Lite saves and stops the drive at 5%; an unavailable gauge is hidden.
 
 ![Animated Home](docs/screens/home-motion.webp)

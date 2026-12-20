@@ -1,3 +1,6 @@
 [submodule "vendor/Quartermaster"]
 	path = vendor/Quartermaster
 	url = https://github.com/valleytechsolutions/Quartermaster
+[submodule "vendor/Quartermaster-Typix"]
+	path = vendor/Quartermaster-Typix
+	url = https://github.com/valleytechsolutions/Quartermaster.git

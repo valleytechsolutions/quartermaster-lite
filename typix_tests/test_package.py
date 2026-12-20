@@ -1,0 +1,36 @@
+import importlib.util
+from pathlib import Path
+import subprocess
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_package_stages_current_core_and_separate_profile(tmp_path):
+    spec = importlib.util.spec_from_file_location("build_typix", ROOT / "tools/build_typix.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    tree = tmp_path / "package"
+    tree.mkdir()
+    module.stage(tree)
+    app = tree / "usr/lib/quartermaster-typix"
+    assert (app / "vendor/Quartermaster-Typix/quartermaster/__init__.py").read_bytes() == \
+        (ROOT / "vendor/Quartermaster-Typix/quartermaster/__init__.py").read_bytes()
+    assert (app / "qtypix/__main__.py").is_file()
+    launcher = (tree / "usr/bin/quartermaster-typix").read_text()
+    assert "-m qtypix" in launcher and "quartermaster-typix" in launcher
+    assert "quartermaster-lite" not in launcher
+    socket = (tree / "usr/lib/systemd/system/quartermaster-typix-radio.socket").read_text()
+    assert "ListenSequentialPacket=/run/quartermaster-typix/radio.sock" in socket
+    assert "SocketGroup=quartermaster-radio" in socket
+    control = (tree / "DEBIAN/control").read_text()
+    assert "Version: 0.1.0~preview1" in control
+    assert not any((tree / path).exists() for path in ("home", "boot", "etc/asound.conf"))
+    for name in ("preinst", "postinst", "prerm", "postrm"):
+        subprocess.run(["sh", "-n", str(tree / "DEBIAN" / name)], check=True)
+
+
+def test_existing_products_are_not_modified():
+    # Typix must not move the existing Lite pin or replace its startup path.
+    assert "vendor/Quartermaster" in (ROOT / "qmlite/__init__.py").read_text().replace('" / "', '/')
+    assert "-m qmlite" in (ROOT / "packaging/desktop/launcher").read_text()
+    assert "-m qtypix" not in (ROOT / "packaging/desktop/launcher").read_text()
