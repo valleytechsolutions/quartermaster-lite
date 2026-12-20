@@ -29,8 +29,8 @@ configuration, keyboard firmware or ESP32 firmware.
    ```
 
 3. Log out of the desktop, then log back in to apply group membership.
-4. Open **Quartermaster Typix** from the application menu. The launcher has a desktop
-   icon and an **Open full screen** action. The command is `quartermaster-typix`;
+4. Open **Quartermaster Typix** from the application menu. It opens full screen; the
+   launcher also offers **Open in a window**. The command is `quartermaster-typix`;
    add `--window` for a resizable window.
 5. Choose your actual radio country. Plug in your GPS and supported USB receivers.
    Open **Hardware** to review them. Tap a host adapter to set an optional band subset.

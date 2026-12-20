@@ -71,7 +71,7 @@ class DeviceHealth(Screen):
     title = "TYPIXDECK DEVICE HEALTH"
 
     def hints(self, app):
-        return [("P", "Preview configured sound"), ("Esc", "Back")]
+        return [("P", "Preview alert sound"), ("Esc", "Back")]
 
     def handle(self, key, app):
         if key == "P":

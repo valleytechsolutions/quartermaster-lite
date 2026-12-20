@@ -255,11 +255,11 @@ class TypixUI(LiteUI):
             c.text((LEFT + 12, 651 + index * 24), line, self.tiny, AMBER if locked else MUTED)
 
     def shortcuts_page(self, c, app, screen):
-        self.heading(c, "Keyboard shortcuts", "Fn + 1–6 on stock firmware; F13–F18 with an application key mapping.")
+        self.heading(c, "Keyboard shortcuts", "Stock keyboard: Fn + 1–6. Optional app bank: the six symbol keys.")
         for index, (key, symbol) in enumerate(zip(KEYS, SYMBOLS)):
             y = 180 + index * 72
             self.button(c, (LEFT, y, RIGHT - 12, y + 60),
-                        "%s  ·  %s / Fn + %d     →     %s" % (symbol, key, index + 1, app.shortcuts.bindings[key]),
+                        "%s  /  Fn + %d     →     %s" % (symbol, index + 1, app.shortcuts.bindings[key]),
                         lambda index=index: screen.choose(app, index), index == screen.index)
         c.text((LEFT + 10, 653), "Stock top-row hardware functions remain with the device firmware.", self.tiny, MUTED)
         c.text((LEFT + 10, 681), "Shortcuts open pages; they do not silently start or stop recording.", self.tiny, MUTED)

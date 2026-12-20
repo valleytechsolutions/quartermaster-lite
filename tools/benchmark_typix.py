@@ -28,7 +28,7 @@ def main():
                     app.compose()
                     wall.append((time.perf_counter() - at) * 1000)
                     cpu.append((time.process_time() - used) * 1000)
-                result["screens"][name] = {"frames": 30, "median_wall_ms": statistics.median(wall),
+                result["screens"][name] = {"frames": 30, "collecting": app.wardriving, "median_wall_ms": statistics.median(wall),
                                            "median_cpu_ms": statistics.median(cpu), "max_wall_ms": max(wall)}
         finally:
             app.shutdown()
