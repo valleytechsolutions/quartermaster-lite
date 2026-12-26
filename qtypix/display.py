@@ -8,6 +8,7 @@ import os
 import threading
 
 from PIL import Image
+from qtypix.pointer_feedback import Feedback
 
 SIZE = (1024, 768)
 OPEN_TIMEOUT = 30
@@ -131,7 +132,8 @@ class SdlDisplay:
         picture = fit(img, (self.width, self.height))
         data = (picture if picture.mode == "RGB" else picture.convert("RGB")).tobytes()
         # Keep display metadata together with its pixels across focus changes.
-        packet = (data, picture.info.get("idle_dial"), picture.info.get("idle_symbols", ()))
+        packet = (data, picture.info.get("idle_dial"), picture.info.get("idle_symbols", ()),
+                  picture.info.get("control_regions", ()), picture.info.get("control_view"))
         with self._lock:
             if packet == self._shown:
                 return  # The same picture as on the screen: nothing to send.
@@ -185,6 +187,7 @@ class SdlDisplay:
         pad = not self.direct
         focused = True
         dial, symbols, poses = None, (), []
+        feedback, outline, frame = Feedback(), None, None
         start = clock()
         next_tick = start
         if pad:
@@ -202,6 +205,7 @@ class SdlDisplay:
                 if screen.get_size() != surface_size:
                     surface_size = self.surface_size = screen.get_size()
                     down = False
+                    feedback.clear()
                     self._finger = None
                     self.pointer.put("focus", 0, 0, clock())
                     with self._lock:
@@ -214,6 +218,7 @@ class SdlDisplay:
                             continue  # SDL also announces the initial focus at startup.
                         focused = event.type == pygame.WINDOWFOCUSGAINED
                         down = False
+                        feedback.clear()
                         self._finger = None
                         self.pointer.put("focus", 0, 0, clock())
                         if pad:
@@ -231,6 +236,7 @@ class SdlDisplay:
                     if not focused:
                         continue
                     if event.type == pygame.KEYDOWN:
+                        feedback.clear()
                         name = pygame.key.name(event.key).upper().replace(" ", "")
                         name = {"RETURN": "ENTER", "ESCAPE": "ESC", "[ENTER]": "ENTER",
                                 "KPENTER": "ENTER", "KEYPADENTER": "ENTER"}.get(name, name)
@@ -254,6 +260,11 @@ class SdlDisplay:
                     # Touch controllers can produce both a finger stream and an emulated
                     # pointer. Never turn a synthesized button into an unconditional Enter.
                     if event.type in (pygame.FINGERDOWN, pygame.FINGERMOTION, pygame.FINGERUP):
+                        if (event.type == pygame.FINGERDOWN and self._finger is None) or event.finger_id == self._finger:
+                            kind = {pygame.FINGERDOWN: "down", pygame.FINGERMOTION: "move", pygame.FINGERUP: "up"}[event.type]
+                            point = logical_position((event.x * surface_size[0], event.y * surface_size[1]),
+                                                     surface_size, (self.width, self.height))
+                            feedback.event(kind, point, touch=True)
                         self._pad_event(pygame, event, clock)
                         continue
                     if getattr(event, "touch", False):
@@ -262,14 +273,22 @@ class SdlDisplay:
                         self.pointer.put("key", "ESC", "", clock())
                     elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
                         down = True
-                        self.pointer.put("mouse_down", *logical_position(event.pos, surface_size, (self.width, self.height)), clock())
-                    elif event.type == pygame.MOUSEMOTION and down:
-                        self.pointer.put("mouse_move", *logical_position(event.pos, surface_size, (self.width, self.height)), clock())
+                        point = logical_position(event.pos, surface_size, (self.width, self.height))
+                        feedback.event("down", point)
+                        self.pointer.put("mouse_down", *point, clock())
+                    elif event.type == pygame.MOUSEMOTION:
+                        point = logical_position(event.pos, surface_size, (self.width, self.height))
+                        feedback.event("move", point)
+                        if down:
+                            self.pointer.put("mouse_move", *point, clock())
                     elif event.type == pygame.MOUSEBUTTONUP and event.button == 1 and down:
                         down = False
-                        self.pointer.put("mouse_up", *logical_position(event.pos, surface_size, (self.width, self.height)), clock())
+                        point = logical_position(event.pos, surface_size, (self.width, self.height))
+                        feedback.event("up", point)
+                        self.pointer.put("mouse_up", *point, clock())
                     elif event.type == pygame.MOUSEWHEEL:
                         self.pointer.put("wheel", getattr(event, "x", 0), event.y, clock())
+                dirty = []
                 full = self._new.is_set()
                 if full:
                     self._new.clear()
@@ -277,7 +296,9 @@ class SdlDisplay:
                         packet, self._frame = self._frame, None
                     if packet is None:
                         continue
-                    data, dial, symbols = packet
+                    data, dial, symbols, regions, view = packet
+                    feedback.targets(regions, view)
+                    outline = None
                     frame = pygame.image.frombuffer(data, (self.width, self.height), "RGB")
                     if dial:
                         x, y, ink = dial
@@ -302,7 +323,7 @@ class SdlDisplay:
                         if target.size != tile.size:
                             bitmap = pygame.transform.smoothscale(bitmap, target.size)
                         return screen.blit(bitmap, target)
-                    dirty = [paint(patch, rect)]
+                    dirty.append(paint(patch, rect))
                     for index, symbol in enumerate(symbols):
                         pose = symbol.pose(elapsed)
                         if poses[index] == pose:
@@ -313,10 +334,32 @@ class SdlDisplay:
                     # Missed frames are skipped, never queued up after suspension.
                     step = int(elapsed / compass.FRAME_INTERVAL) + 1
                     next_tick = start + step * compass.FRAME_INTERVAL
-                    if not full:
-                        pygame.display.update(dirty)
+                # Hover stays in SDL: it neither navigates nor wakes the app's
+                # collection loop. Restore only the old outline's perimeter so
+                # the cached animated symbols inside a tile are undisturbed.
+                selected = feedback.selected() if focused else None
+                if frame is not None and selected != outline:
+                    def bounds(selection):
+                        box, _ = selection
+                        area = (box[0], box[1], box[2] - box[0] + 1, box[3] - box[1] + 1)
+                        return pygame.Rect(physical_rect(area, surface_size, (self.width, self.height)))
+                    edge = max(1, round(15 * viewport(surface_size, (self.width, self.height))[2] / self.width))
+                    if outline:
+                        old = bounds(outline)
+                        for area in ((old.x, old.y, old.w, edge), (old.x, old.bottom - edge, old.w, edge),
+                                     (old.x, old.y, edge, old.h), (old.right - edge, old.y, edge, old.h)):
+                            strip = pygame.Rect(area).clip(frame.get_rect())
+                            if strip.w and strip.h:
+                                dirty.append(screen.blit(frame, strip, strip))
+                    if selected:
+                        color = (255, 240, 180) if selected[1] else (202, 171, 106)
+                        dirty.append(pygame.draw.rect(screen, color, bounds(selected),
+                                                     width=3 if selected[1] else 2, border_radius=max(1, edge - 3)))
+                    outline = selected
                 if full:
                     pygame.display.flip()
+                elif dirty:
+                    pygame.display.update(dirty)
         finally:
             pygame.display.quit()
 

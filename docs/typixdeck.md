@@ -1,8 +1,8 @@
 # Quartermaster Typix — development preview
 
 Quartermaster Typix is an application for the **standard TypixDeck**, with a native
-1024×768 interface and the pinned Quartermaster 1.5.11 collection core. This preview
-has not been accepted on physical Typix hardware. Do not flash a Hackberry image onto
+1024×768 interface and the pinned Quartermaster 1.5.12 collection core. This preview
+still needs complete physical acceptance. Do not flash a Hackberry image onto
 a TypixDeck: its display, touch controller, audio and battery drivers are different.
 
 These are the actual application renderer at 1024×768 with synthetic demonstration
@@ -15,16 +15,16 @@ data, not photographs or measurements from a physical TypixDeck.
 
 ## Installation on the Typix desktop
 
-Start with the manufacturer's working Typix OS for your CM5 and board revision.
+Start with the manufacturer's working Typix OS for your CM4 or CM5 and board revision.
 Keep its display overlays, touch driver, USB audio kernel, battery driver and management
 services installed. The application package does not replace the OS, kernel, boot
 configuration, keyboard firmware or ESP32 firmware.
 
-1. Download the reviewed `quartermaster-typix_0.1.0~preview1_all.deb` package.
+1. Download the reviewed `quartermaster-typix_0.1.1~preview1_all.deb` package.
 2. In a terminal in the download folder, run:
 
    ```sh
-   sudo apt install ./quartermaster-typix_0.1.0~preview1_all.deb
+   sudo apt install ./quartermaster-typix_0.1.1~preview1_all.deb
    sudo quartermaster-typix-setup-user "$USER"
    ```
 
@@ -40,7 +40,10 @@ configuration, keyboard firmware or ESP32 firmware.
    on audible alerts.
 
 Settings and logs use `${XDG_STATE_HOME:-~/.local/state}/quartermaster-typix`.
-The radio helper uses `/run/quartermaster-typix/radio.sock`. Existing Quartermaster,
+The radio helper uses `/run/quartermaster-typix/radio.sock`. The launcher exports
+`QM_RADIO_SOCKET` before importing the core, and isolated scan workers inherit it.
+This covers direct clients, captured function defaults and worker processes; replacing
+only the client class does not route all of them. Existing Quartermaster,
 Lite and Cardputer profiles are not migrated or overwritten. Do not run two collecting
 applications against the same physical radio simultaneously.
 
@@ -54,6 +57,12 @@ bands or make every USB adapter compatible.
 
 ## Controls
 
+- Home uses the same illustrated tiles and original compass/logo as Lite, arranged
+  for the Typix's 4:3 screen. Tap a tile to open it. During a wardrive, the large
+  session panel shows elapsed time and Wi-Fi, Bluetooth and logged-row totals;
+  tap it to return to that session.
+- Hover outlines a control and pressing highlights it. A drag cancels the click;
+  pointer motion does not move the keyboard selection or start an action.
 - Tap a page, list row, switch or confirmation to activate it. Swipe a scrollable list
   vertically, use the mouse wheel, or drag its scroll thumb.
 - **Back** remains in the header. **More** exposes the current page's secondary actions.
@@ -67,6 +76,12 @@ bands or make every USB adapter compatible.
   Hardware and Home. They open pages; they do not start recording without an action.
 - F13–F18 are also accepted when delivered to the application. Some desktop keymaps
   bind these to desktop functions, so verify the actual events before using them.
+
+The idle Home compass and icons animate through small cached display updates, capped
+at 12 frames per second. They stop during Wardrive, Recon, firmware operations, visible
+notices and loss of window focus. Animation does not request scans, redraw the whole
+application on each tick, change counters or move touch targets. Child pages retain
+the sidebar and header Back control.
 
 The stock six symbol keys are **not six ordinary application keys**. Square changes
 display ownership through the ESP32, Triangle/Cross control volume, Circle/Clover
@@ -111,7 +126,7 @@ policy, GPS gating or saved-data formats are changed by this port.
 ```sh
 git submodule update --init --recursive
 python3 -m pytest typix_tests
-python3 tools/render_typix.py --out build/typix-screens --tour
+python3 tools/render_typix.py --out build/typix-screens --tour --animated-home
 python3 tools/build_typix.py --out build
 ```
 
@@ -121,6 +136,44 @@ GPS fix/loss/reconnect; Wi-Fi/Bluetooth reception and hotplug; USB LoRa ownershi
 screen ownership switching; sustained collection and exit; install/upgrade preservation.
 USB band assignments are available where supported by the adapter, driver and regulatory
 domain. They do not enable missing 6 GHz hardware support.
+
+## Wardrive recording and channel coverage
+
+The normal GPS policy remains unchanged: a drive waits for a usable fix before starting
+its timer, counters and located log. The Typix dashboard explains whether the receiver
+is absent, still acquiring satellites, too old or below the saved accuracy requirement.
+After a fix is lost, the header says **GPS paused** while located recording waits to
+resume. An explicitly enabled local-recording mode retains its separate behavior.
+Storage and scan errors remain visible; a blank recent list alone is not evidence of
+a failed scanner.
+
+The live list and band counters use the same theme palette as Quartermaster:
+2.4 GHz is green, 5 GHz cyan and 6 GHz violet in the Dark theme. Every Wi-Fi row has
+a band badge; Bluetooth rows have a separate BT badge. Other themes use the core's
+own corresponding colors.
+
+The pinned engine shares exact, permitted channels between eligible USB adapters and
+supported native nodes. It preserves saved band limits and only assigns frequencies
+the hardware and current regulatory domain allow. All three channel-priority modes
+use this allocator:
+
+- **Auto** scans full assigned shares.
+- **Popular + full sweeps** revisits locally learned channels within each USB share,
+  interleaved with full assigned sweeps. Without usable history it uses full sweeps.
+- **Full + popular (2 USB)** gives one eligible USB radio the popular-revisit schedule
+  when at least two participate; the others perform full assigned sweeps.
+
+The built-in adapter retains its NetworkManager/internet role. Fresh completed coverage
+can be accounted for by the allocator; unsupported independent scanners and temporary
+handoffs may overlap. Coverage expands before it is reduced during recovery, rather
+than hiding channels when a receiver disappears. Hardware and performance pages report
+the actual sharing, fallback and unavailable-channel states. Per-channel dwell timing
+still belongs to the driver; popular revisits do not force a shorter dwell.
+
+No Kismet comparison or physical throughput improvement has been established by host
+tests. A useful comparison needs the same receivers, antennas, legal channel set,
+route, interval and GPS conditions, measuring discovery latency and unique located
+networks as well as scan completion times.
 
 ## Manufacturer references
 

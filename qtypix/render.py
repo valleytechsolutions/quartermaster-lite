@@ -1,11 +1,15 @@
 """TypixDeck's 4:3 interface. Collection state is read, never changed by drawing."""
 
 from PIL import Image
-from qmlite import controls, keyboard
+from qmlite import compass, controls, home_icons, keyboard
 from qmlite.render import LiteUI
-from quartermaster.ui import gfx, icons, radio_screens, screens
-from quartermaster.ui.gfx import (Canvas, font, SURFACE, SURFACE_2, GOLD, TEXT, MUTED, LINE,
-                                 GREEN, AMBER, CYAN, BAND_COLOR, clock)
+from quartermaster.ui import gfx, radio_screens, screens
+from quartermaster.ui.gfx import (Canvas, font, BG, SURFACE, SURFACE_2, GOLD, TEXT, MUTED, LINE,
+                                 GREEN, AMBER, RED, CYAN, BAND_COLOR, clock, mix)
+from quartermaster.logbook.tracker import WIFI
+from quartermaster.ui.channel_priority import phase_words
+from quartermaster.ui.screens.wardrive import gps_wait
+from quartermaster.ui.wifi_text import network_title
 from quartermaster.ui.screens.base import Screen
 from quartermaster.ui.screens.dialogs import Picker
 from quartermaster.ui.screens.settings import Settings
@@ -76,15 +80,22 @@ class TypixUI(LiteUI):
                     return name
         return "Home" if isinstance(app.screen, screens.Home) else None
 
-    def chrome(self, c, app, modal):
+    def chrome(self, c, app, modal, drive_state=None):
         c.rect((0, 0, WIDTH, 76), fill=SURFACE)
         c.paste(c.art("quartermaster-logo-dark.png", (52, 40)), (20, 17))
         c.put((84, 27), "QUARTERMASTER", font("display", 29), TEXT, "lm")
         c.put((85, 53), "T Y P I X D E C K", font("monob", 12), GOLD, "lm")
         fix = app.gps.snapshot()
         if app.wardriving:
-            status = "WAITING FOR GPS" if app.drive.waiting else "RECORDING  " + clock(app.drive.elapsed())
-            color = AMBER if app.drive.waiting else GREEN
+            if drive_state.get("error"):
+                status, color = "RECORDING ERROR", RED
+            elif drive_state["waiting_for_fix"]:
+                status, color = "WAITING FOR GPS", AMBER
+            elif not drive_state.get("gps_usable", fix.get("valid")):
+                status = "LOCAL RECORDING" if drive_state.get("log_without_fix", "off") != "off" else "GPS PAUSED"
+                color = AMBER
+            else:
+                status, color = "RECORDING  " + clock(app.drive.elapsed()), GREEN
         elif app.recon_running:
             status, color = "RECON ACTIVE", CYAN
         else:
@@ -97,6 +108,8 @@ class TypixUI(LiteUI):
         if not isinstance(app.screen, screens.Home):
             self.button(c, (810, 14, 898, 62), "Back", lambda: controls.send(app.screen, app, "ESC"))
         self.button(c, (910, 14, 1004, 62), "More", lambda: controls.actions(self, app, app.screen))
+        if isinstance(app.screen, screens.Home):
+            return
         c.line((196, 94, 196, 740), fill=LINE)
         section = self.section(app)
         for index, name in enumerate(NAV):
@@ -117,13 +130,15 @@ class TypixUI(LiteUI):
         screen = self.view = app.screen
         c = Canvas((WIDTH, HEIGHT))
         modal = isinstance(screen, screens.Modal)
-        self.chrome(c, app, modal)
+        drive_state = app.drive.status() if app.drive is not None and \
+            (app.wardriving or isinstance(screen, screens.Wardrive)) else None
+        self.chrome(c, app, modal, drive_state)
         if isinstance(screen, screens.Home):
-            self.home_page(c, app, screen)
+            self.home_page(c, app, screen, drive_state)
         elif isinstance(screen, Standby):
             self.standby(c, app)
         elif isinstance(screen, screens.Wardrive) and not screen.lora_only:
-            self.drive_page(c, app, screen)
+            self.drive_page(c, app, screen, drive_state)
         elif isinstance(screen, Settings):
             self.settings_page(c, app, screen)
         elif isinstance(screen, Picker):
@@ -163,11 +178,21 @@ class TypixUI(LiteUI):
             self.core_page(c, app, picture)
         if self.native(screen, app):
             self.notice_banner(c, app, banners)
+        regions = tuple(tuple(box) for box, _ in self.targets)
+        blocker = c.image.info.pop("feedback_blocker", None)
+        if blocker:
+            # A hover outline must never paint over a notice that covers part of
+            # its underlying tile. The notice itself remains a direct target.
+            regions = tuple(box for box in regions if box == blocker or
+                            box[2] < blocker[0] or box[0] > blocker[2] or
+                            box[3] < blocker[1] or box[1] > blocker[3])
         selected = self.focus.selected(self)
-        if selected:
+        if selected and tuple(selected[0]) in regions:
             x, y, right, bottom = selected[0]
             c.rect((max(1, x - 2), max(1, y - 2), min(WIDTH - 2, right + 2), min(HEIGHT - 2, bottom + 2)),
                    outline=TEXT, radius=10, width=2)
+        c.image.info["control_regions"] = regions
+        c.image.info["control_view"] = id(screen)
         return c.image
 
     def heading(self, c, title, detail=""):
@@ -175,53 +200,89 @@ class TypixUI(LiteUI):
         if detail:
             c.text((LEFT + 10, TOP + 43), detail, self.tiny, MUTED, width=RIGHT - LEFT - 20)
 
-    def home_page(self, c, app, screen):
+    def home_page(self, c, app, screen, drive_state):
         ready = app.gps.snapshot().get("valid")
-        c.rect((LEFT, TOP, RIGHT, 300), fill=SURFACE, outline=LINE, radius=18)
-        title = "Ready to survey" if ready else "Connect your receivers"
-        detail = "Choose Wardrive when you are ready to start."
+        c.rect((20, 94, 1004, 310), fill=mix(BG, SURFACE, .44), outline=LINE, radius=18)
+        # Reuse Lite's original chart, compass and logo without stretching them.
+        c.paste(compass.masthead(c), (324, 102))
         if app.wardriving:
-            title = "Waiting for GPS" if app.drive.waiting else "Wardrive in progress"
-            detail = "Position-gated recording" if app.drive.waiting else clock(app.drive.elapsed()) + " elapsed"
-        c.text((LEFT + 24, 119), "FIELD CONSOLE", self.mono, GOLD)
-        c.text((LEFT + 24, 160), title, font("display", 39), TEXT, width=565)
-        c.text((LEFT + 24, 219), detail, self.small, MUTED, width=590)
-        adapters, controllers = len(app.hw.adapters), len(app.hw.bluetooth)
-        c.text((LEFT + 24, 260), "%d Wi-Fi adapter%s  ·  %d Bluetooth controller%s" %
-               (adapters, "" if adapters == 1 else "s", controllers, "" if controllers == 1 else "s"),
-               self.tiny, MUTED)
-        # Static native logo; no animation work is added to collection threads.
-        c.paste(c.art("quartermaster-logo-dark.png", (116, 86)), (862, 147))
-        descriptions = {"Wardrive": "Live survey & logging", "Recon": "Observations & alerts", "Logs": "Saved sessions",
-                        "Radio": "Connected USB receivers", "Hardware": "Radios & assignments", "Settings": "Your preferences",
-                        "Stats": "Survey statistics", "Node": "External node manager"}
-        for index, (_, name, icon) in enumerate(screen.TILES):
-            x, y = LEFT + (index % 4) * 199, 322 + (index // 4) * 201
-            box = (x, y, x + 186, y + 185)
-            c.rect(box, fill=SURFACE_2 if screen.index == index else SURFACE,
-                   outline=GOLD if screen.index == index else LINE, radius=15)
-            icons.draw(c, icon, x + 18, y + 19, 42, GOLD if screen.index == index else TEXT)
-            c.text((x + 17, y + 91), "Nodes" if name == "Node" else name, self.bold, TEXT, width=154)
-            for row, words in enumerate(c.wrap(descriptions.get(name, ""), 154, self.tiny)[:2]):
-                c.text((x + 17, y + 129 + row * 22), words, self.tiny, MUTED)
-            self.callback(box, lambda name=name: app.navigate(name))
+            waiting = drive_state["waiting_for_fix"]
+            label, color = ("WARDRIVE  /  WAITING FOR GPS", AMBER) if waiting else ("CURRENT WARDRIVE", GREEN)
+            if drive_state.get("error"):
+                label, color = "WARDRIVE  /  RECORDING ERROR", RED
+            elif not waiting and not drive_state.get("gps_usable", ready):
+                local = drive_state.get("log_without_fix", "off") != "off"
+                label, color = "WARDRIVE  /  LOCAL RECORDING" if local else "WARDRIVE  /  GPS PAUSED", AMBER
+            c.text((46, 115), label, self.mono, color)
+            c.text((46, 150), "Waiting for a fix" if waiting else clock(app.drive.elapsed()), font("display", 38), TEXT)
+            for i, (label, value, color) in enumerate((("Wi-Fi", drive_state["wifi"], GOLD),
+                    ("Bluetooth", drive_state["ble"], CYAN), ("Logged rows", drive_state["rows"], GREEN))):
+                x = 46 + i * 218
+                c.text((x, 209), f"{value:,}", font("display", 31), color, width=196)
+                c.text((x, 251), label, self.tiny, MUTED)
+            c.text((46, 283), "View current session  ›", self.tiny, TEXT)
+            self.callback((20, 94, 1004, 310), lambda: app.navigate("Wardrive"))
+        else:
+            status = "RECON ACTIVE" if app.recon_running else "READY" if ready else "GPS  /  STANDBY"
+            title = "Recon is active" if app.recon_running else "Ready to record" if ready else "Waiting for GPS"
+            c.text((46, 125), status, self.mono, GREEN if ready or app.recon_running else AMBER)
+            c.text((44, 170), title, font("display", 43), TEXT, width=650)
+            c.text((46, 230), "Choose a workspace below to continue.", self.small, MUTED)
+            wifi, bluetooth = len(app.hw.adapters), len(app.hw.bluetooth)
+            c.text((46, 276), f"{wifi} Wi-Fi adapter{'s' if wifi != 1 else ''}  ·  "
+                   f"{bluetooth} Bluetooth controller{'s' if bluetooth != 1 else ''}", self.tiny, MUTED)
+        idle = not app.wardriving and not app.recon_running and not app.flashing()
+        if idle:
+            compass.mark_idle(c, 324, 102)
+        symbols = []
+        ground, surface, text_ink, accent = (c.hue(value) for value in (BG, SURFACE, TEXT, GOLD))
+        for index, (letter, name, icon) in enumerate(screen.TILES):
+            x, y = 20 + (index % screen.COLUMNS) * 249, 332 + (index // screen.COLUMNS) * 199
+            width, height = 237, 185
+            selected = screen.index == index
+            paper = mix(accent, surface, .105) if selected else surface
+            c.paste(home_icons.plate(width, height, ground, paper, c.hue(LINE), accent, selected), (x, y))
+            c.put((x + width - 18, y + 18), letter, self.tiny, GOLD if selected else MUTED, "mm")
+            detail, color = screen.subtitle(name, app)
+            live = (name == "Wardrive" and app.wardriving) or (name == "Recon" and app.recon_running)
+            glyph = "record" if live and icon == "wifi" else icon
+            sx, sy = x + (width - home_icons.SIZE[0]) // 2, y + 22
+            symbol = home_icons.Symbol(sx, sy, index, glyph, paper, c.hue(color) if live else text_ink, accent)
+            symbols.append(symbol)
+            c.paste(symbol.draw(), (sx, sy))
+            c.text((x + width / 2, y + 121), "Nodes" if name == "Node" else name, self.bold,
+                   GOLD if selected else TEXT, width=width - 22, anchor="mm")
+            c.text((x + width / 2, y + 158), detail, self.tiny, color, width=width - 22, anchor="mm")
+            self.target((x, y, x + width - 1, y + height - 1), letter)
+        if idle:
+            c.image.info["idle_symbols"] = tuple(symbols)
+        c.text((24, 744), "Tap to open  ·  Arrow keys + Enter  ·  Fn + 1–6 shortcuts", self.tiny, MUTED)
 
     def standby(self, c, app):
-        self.heading(c, "Wardrive", "Collection uses your existing radio, GPS, logging and alert settings.")
+        self.heading(c, "Wardrive", "Record networks with your selected radios and GPS.")
         fix = app.gps.snapshot()
         c.text((LEFT + 24, 239), "GPS ready" if fix.get("valid") else "Waiting for a valid GPS fix",
                self.title, GREEN if fix.get("valid") else AMBER)
-        for index, words in enumerate(("USB adapter band assignments are under Hardware.",
-                                        "The built-in Bluetooth controller remains available.",
-                                        "Recording follows the core's saved GPS and logging policy.")):
+        for index, words in enumerate(("Choose each Wi-Fi adapter's bands under Hardware.",
+                                        "Wi-Fi and Bluetooth collect independently.",
+                                        "GPS, logging and alerts follow your saved settings.")):
             c.text((LEFT + 24, 311 + index * 40), words, self.small, MUTED, width=730)
         self.button(c, (LEFT + 24, 503, RIGHT - 24, 577), "Start wardrive", app.start_wardrive, True)
 
-    def drive_page(self, c, app, screen):
-        state = app.drive.status()
+    def drive_page(self, c, app, screen, state):
+        if state is None:
+            self.heading(c, "Wardrive", "No wardrive is running.")
+            return
         screen.notices(app, state)
-        self.heading(c, "Wardrive", "Waiting for GPS fix" if state["waiting_for_fix"] else
-                     "Recording  ·  " + clock(app.drive.elapsed()))
+        waiting = state["waiting_for_fix"]
+        usable = state.get("gps_usable", state["gps"].get("valid"))
+        detail = "Waiting for GPS fix" if waiting else "Recording  ·  " + clock(app.drive.elapsed())
+        if state.get("error"):
+            detail = "Recording needs attention — see the message below."
+        elif not waiting and not usable:
+            detail = "Keeping local records only" if state.get("log_without_fix", "off") != "off" else \
+                "GPS fix lost — located logging is paused."
+        self.heading(c, "Wardrive", detail)
         for i, (label, value, color) in enumerate((("WI-FI", state["wifi"], GOLD), ("BLUETOOTH", state["ble"], CYAN),
                                                   ("LOGGED ROWS", state["rows"], GREEN))):
             x = LEFT + i * 263
@@ -231,7 +292,7 @@ class TypixUI(LiteUI):
         for i, band in enumerate(("2.4", "5", "6")):
             x = LEFT + i * 263
             c.text((x + 12, 298), band + " GHz", self.small, BAND_COLOR[band])
-            c.text((x + 230, 298), str(state["bands"].get(band, 0)), self.monob, TEXT, anchor="ra")
+            c.text((x + 230, 298), str(state["bands"].get(band, 0)), self.monob, BAND_COLOR[band], anchor="ra")
         for i, (value, label) in enumerate(screen.LABEL.items()):
             def choose(value=value):
                 screen.filter = value
@@ -241,6 +302,20 @@ class TypixUI(LiteUI):
         warning = screen.warning(app, state)
         if warning:
             c.text((LEFT + 12, 406), warning[0], self.tiny, warning[1], width=760)
+        else:
+            priority = app.drive._channel_priority_status()
+            if priority:
+                c.text((LEFT + 12, 406), "Channels: " + phase_words(priority), self.tiny, MUTED, width=760)
+        if waiting:
+            detail, hint = gps_wait(app, state)
+            c.rect((LEFT, 451, RIGHT, 717), fill=SURFACE, outline=LINE, radius=13)
+            c.text((LEFT + 20, 474), "RECORDING WAITS FOR GPS", self.mono, AMBER)
+            for row, words in enumerate(c.wrap(detail, 730, self.small)[:2]):
+                c.text((LEFT + 20, 521 + row * 29), words, self.small, TEXT)
+            c.text((LEFT + 20, 590), hint, self.small, MUTED, width=730)
+            c.text((LEFT + 20, 652), "The timer, counters and log start with a usable fix.", self.tiny, MUTED,
+                   width=730)
+            return
         c.text((LEFT + 12, 443), "RECENT OBSERVATIONS", self.mono, MUTED)
         c.text((RIGHT - 140, 443), "CH", self.mono, MUTED)
         c.text((RIGHT - 15, 443), "dBm", self.mono, MUTED, anchor="ra")
@@ -248,9 +323,18 @@ class TypixUI(LiteUI):
         for index, device in enumerate(devices):
             y = 480 + index * 49
             c.line((LEFT, y - 5, RIGHT, y - 5), fill=LINE)
-            c.text((LEFT + 12, y), device.name or device.mac, self.small, TEXT, width=560)
+            wifi = device.kind == WIFI
+            band = (device.band or "?") if wifi else "BT"
+            color = BAND_COLOR.get(device.band, GOLD) if wifi else CYAN
+            c.rect((LEFT + 12, y, LEFT + 70, y + 29), fill=SURFACE, outline=color, radius=6)
+            c.text((LEFT + 41, y + 14), band, self.tiny, color, anchor="mm")
+            name = network_title(device.name, getattr(device, "previous_name", ""), device.mac) if wifi else \
+                device.name or device.mac
+            c.text((LEFT + 82, y), name, self.small, MUTED if device.ignored else TEXT, width=480)
             c.text((RIGHT - 124, y), str(device.channel or "—"), self.mono, MUTED, anchor="ra")
             c.text((RIGHT - 15, y), str(device.rssi if device.rssi is not None else "—"), self.mono, TEXT, anchor="ra")
+        if not devices:
+            c.text((LEFT + 12, 490), "Listening for observations…", self.small, MUTED)
 
     def list_page(self, c, screen, rows, title, *, visible=9):
         self.heading(c, title)
@@ -420,13 +504,17 @@ class TypixUI(LiteUI):
         text, color = self._message(app, banners)
         if not text:
             return
-        lines = c.wrap(text, RIGHT - LEFT - 32, self.small)[:3]
+        c.image.info.pop("idle_dial", None)
+        c.image.info.pop("idle_symbols", None)
+        left = 20 if isinstance(app.screen, screens.Home) else LEFT
+        lines = c.wrap(text, RIGHT - left - 32, self.small)[:3]
         height = len(lines) * 28 + 24
         y = TOP if app.cfg.get("alert_place") == "top" else BOTTOM - height
-        c.rect((LEFT, y, RIGHT, y + height), fill=SURFACE, outline=color, radius=12, width=2)
+        c.image.info["feedback_blocker"] = (left, y, RIGHT, y + height)
+        c.rect((left, y, RIGHT, y + height), fill=SURFACE, outline=color, radius=12, width=2)
         for index, line in enumerate(lines):
-            c.text((LEFT + 16, y + 10 + index * 28), line, self.small, color)
-        self.target((LEFT, y, RIGHT, y + height), "BACKSPACE" if banners else "NOTICE")
+            c.text((left + 16, y + 10 + index * 28), line, self.small, color)
+        self.target((left, y, RIGHT, y + height), "BACKSPACE" if banners else "NOTICE")
 
     def translate(self, keys, app):
         for key in keys:

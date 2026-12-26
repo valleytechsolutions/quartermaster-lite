@@ -40,12 +40,6 @@ def main(argv=None):
     from qtypix.app import TypixApp
     from qtypix.shortcuts import Shortcuts
 
-    original = helper_client.Client
-
-    class TypixClient(original):
-        def __init__(self, path="/run/quartermaster-typix/radio.sock", connect=None):
-            super().__init__(path=path, connect=connect)
-    helper_client.Client = TypixClient
     helper_client.PI_WORDS.update(missing="Typix radio helper missing. Install the Typix .deb package.",
                                   no_group="Run quartermaster-typix-setup-user, then log out and back in.")
     profile.install_serial_filter(hardware)

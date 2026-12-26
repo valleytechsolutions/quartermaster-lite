@@ -31,10 +31,29 @@ def build(root):
     return app
 
 
+def animated_home(frame, destination):
+    """Preview the same bounded inset updates that SDL draws on idle Home."""
+    from qmlite import compass
+    x, y, ink = frame.info["idle_dial"]
+    size = 2 * compass.HALF + 1
+    base = frame.crop((x, y, x + size, y + size))
+    palette = frame.convert("RGB").quantize(colors=256)
+    frames = []
+    for index in range(144):
+        elapsed = index * compass.FRAME_INTERVAL
+        current = frame.copy().convert("RGB")
+        current.paste(compass.glint(base, ink, elapsed), (x, y))
+        for symbol in frame.info.get("idle_symbols", ()):
+            current.paste(symbol.draw(symbol.pose(elapsed)), (symbol.x, symbol.y))
+        frames.append(current.quantize(palette=palette))
+    frames[0].save(destination, save_all=True, append_images=frames[1:], duration=83, loop=0, optimize=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--tour", action="store_true", help="also render the complete core screen tour")
+    parser.add_argument("--animated-home", action="store_true", help="save an actual idle Home animation preview")
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="typix-render-") as temporary:
@@ -44,6 +63,15 @@ def main():
             def shot(name):
                 if name.startswith(("top-board", "scout-")):
                     return  # Shared fixtures include GPIO-only routes unavailable on Typix.
+                # Some core tours construct a stock Settings page directly.
+                # Render that sample with the desktop options, just as Typix's
+                # production navigation does, without adding Cardputer clocks/GPIO.
+                if type(app.screen) is samples.screens.Settings:
+                    page = app.screen
+                    selected = page.items[page.index][0]
+                    page.items = samples.screens.Settings(diy=True, updates=False, cardputer=False).items
+                    page.index = next((i for i, row in enumerate(page.items) if row[0] == selected), 1)
+                    page.top = min(page.top, page.index)
                 print("Rendering", name, flush=True)
                 frame = samples.steady(app)
                 assert frame.size == (1024, 768), (name, frame.size)
@@ -51,6 +79,8 @@ def main():
             for name in ("Home", "Wardrive", "Hardware", "Settings", "Radio"):
                 app.navigate(name)
                 shot(name.lower())
+                if name == "Home" and args.animated_home:
+                    animated_home(app.compose(), args.out / "typix-home.gif")
             for name, page in (("shortcuts", ShortcutSettings()), ("device-health", DeviceHealth())):
                 app.home()
                 app.push(page)
@@ -64,7 +94,17 @@ def main():
             app.home()
             app.start_wardrive(ask=False)
             shot("wardrive-live")
+            app.home()
+            shot("home-recording")
+            app.navigate("Wardrive")
+            fixed = app.gps.fix
+            app.gps.fix = {"valid": False, "source": "/dev/ttyUSB0"}
+            shot("wardrive-gps-lost")
             app.stop_wardrive()
+            app.start_wardrive(ask=False)
+            shot("wardrive-waiting")
+            app.stop_wardrive()
+            app.gps.fix = fixed
             app.home()
             from quartermaster.ui.screens.radio_assignments import RadioAssignments
             app.push(RadioAssignments())

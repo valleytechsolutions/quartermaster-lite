@@ -6,6 +6,7 @@ from pathlib import Path
 SIZE = (1024, 768)
 MANAGEMENT_USB = "303a:80c3"
 MANAGEMENT_LINK = Path("/dev/typixdeck-esp")
+RADIO_SOCKET = "/run/quartermaster-typix/radio.sock"
 
 
 def configure():
@@ -14,6 +15,7 @@ def configure():
     if not state.is_absolute():
         raise ValueError("XDG_STATE_HOME must be absolute")
     root = state / "quartermaster-typix"
+    os.environ.setdefault("QM_RADIO_SOCKET", RADIO_SOCKET)
     for key, relative in (("CONFIG", "config.json"), ("ACCOUNTS", "accounts.json"),
                           ("LORA_IDENTITY", "lora-identity.json"), ("HOME", "data")):
         os.environ.setdefault("QUARTERMASTER_" + key, str(root / relative))

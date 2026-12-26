@@ -8,6 +8,7 @@ export QUARTERMASTER_CONFIG="$profile/config.json"
 export QUARTERMASTER_ACCOUNTS="$profile/accounts.json"
 export QUARTERMASTER_LORA_IDENTITY="$profile/lora-identity.json"
 export QUARTERMASTER_HOME="$profile/data"
+export QM_RADIO_SOCKET=/run/quartermaster-typix/radio.sock
 export QMTYPIX_DESKTOP=1
 cd /usr/lib/quartermaster-typix
 exec /usr/bin/python3 -B -m qtypix "$@"

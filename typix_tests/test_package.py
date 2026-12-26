@@ -18,12 +18,15 @@ def test_package_stages_current_core_and_separate_profile(tmp_path):
     assert (app / "qtypix/__main__.py").is_file()
     launcher = (tree / "usr/bin/quartermaster-typix").read_text()
     assert "-m qtypix" in launcher and "quartermaster-typix" in launcher
+    assert "export QM_RADIO_SOCKET=/run/quartermaster-typix/radio.sock" in launcher
     assert "quartermaster-lite" not in launcher
     socket = (tree / "usr/lib/systemd/system/quartermaster-typix-radio.socket").read_text()
     assert "ListenSequentialPacket=/run/quartermaster-typix/radio.sock" in socket
     assert "SocketGroup=quartermaster-radio" in socket
+    helper = (app / "vendor/Quartermaster-Typix/quartermaster/radio/helper_client.py").read_text()
+    assert 'os.environ.get("QM_RADIO_SOCKET")' in helper
     control = (tree / "DEBIAN/control").read_text()
-    assert "Version: 0.1.0~preview1" in control
+    assert "Version: 0.1.1~preview1" in control
     depends = next(line for line in control.splitlines() if line.startswith("Depends: "))
     packages = {item.strip().split()[0] for item in depends.removeprefix("Depends: ").split(",")}
     # A clean install must support the formats and USB receivers exposed by the UI,
