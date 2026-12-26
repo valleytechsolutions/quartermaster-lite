@@ -8,6 +8,19 @@ from qtypix.display import logical_position, physical_rect, viewport
 from quartermaster.ui.keys import Key
 
 
+def test_debian_desktop_path_finds_installed_radio_tools(monkeypatch):
+    import os
+    import shutil
+    monkeypatch.setenv('PATH', '/usr/local/bin:/usr/bin:/bin')
+    assert shutil.which('iw') is None
+    profile.configure()
+    assert os.environ['PATH'].startswith('/usr/local/bin:/usr/bin:/bin:')
+    assert shutil.which('iw') in ('/usr/sbin/iw', '/sbin/iw')
+    before = os.environ['PATH']
+    profile.configure()
+    assert os.environ['PATH'] == before
+
+
 @pytest.mark.parametrize("size", [(1024, 768), (800, 600), (1920, 1080), (720, 720), (400, 900)])
 def test_letterbox_hit_testing_matches_rendered_pixels(size):
     for point in ((0, 0), (512, 384), (1024, 768), (823, 447)):

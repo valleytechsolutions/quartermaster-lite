@@ -26,7 +26,7 @@ def test_package_stages_current_core_and_separate_profile(tmp_path):
     helper = (app / "vendor/Quartermaster-Typix/quartermaster/radio/helper_client.py").read_text()
     assert 'os.environ.get("QM_RADIO_SOCKET")' in helper
     control = (tree / "DEBIAN/control").read_text()
-    assert "Version: 0.1.1~preview1" in control
+    assert "Version: 0.1.2~preview1" in control
     depends = next(line for line in control.splitlines() if line.startswith("Depends: "))
     packages = {item.strip().split()[0] for item in depends.removeprefix("Depends: ").split(",")}
     # A clean install must support the formats and USB receivers exposed by the UI,

@@ -20,11 +20,11 @@ Keep its display overlays, touch driver, USB audio kernel, battery driver and ma
 services installed. The application package does not replace the OS, kernel, boot
 configuration, keyboard firmware or ESP32 firmware.
 
-1. Download the reviewed `quartermaster-typix_0.1.1~preview1_all.deb` package.
+1. Download the reviewed `quartermaster-typix_0.1.2~preview1_all.deb` package.
 2. In a terminal in the download folder, run:
 
    ```sh
-   sudo apt install ./quartermaster-typix_0.1.1~preview1_all.deb
+   sudo apt install ./quartermaster-typix_0.1.2~preview1_all.deb
    sudo quartermaster-typix-setup-user "$USER"
    ```
 
@@ -97,6 +97,9 @@ releases across a bank change. It is a source candidate, not accepted keyboard f
 Typix speakers use USB audio through its ESP32/ES8389 hardware, not a Bluetooth speaker.
 The application prefers the desktop PipeWire sink at unity stream gain and retains the
 core's ALSA fallback and bounded alert queue. System mute and output volume are preserved.
+Prepared alert WAVs are cached as 48 kHz, 16-bit stereo for the Typix USB output.
+Conversion runs on the audio workers, retains the selected tone and level, and leaves
+original sound files intact. Cancellation, retry and expiry checks remain in the core player.
 Select the Typix USB output in OS sound settings. Do not assume a completed playback
 process proves that sound reached the speakers.
 
@@ -122,6 +125,9 @@ The Typix application is `qtypix/`. Its current core is pinned independently und
 Generic display editing and gesture helpers are reused from Lite. Licenses and upstream
 credits are retained. No collection algorithms, Wi-Fi pacing, signal evidence, alert
 policy, GPS gating or saved-data formats are changed by this port.
+The app adds missing `/usr/sbin` and `/sbin` entries to its own command search path so
+installed radio tools can be found in a standard Debian desktop session. This does not
+change the user's system environment or regulatory restrictions.
 
 ```sh
 git submodule update --init --recursive

@@ -31,6 +31,8 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - run: python -m pip install ${{ matrix.packages }} pygame==2.6.1 pyserial pyyaml pytest pyflakes cryptography
+      - name: Install radio and audio tools used by platform tests
+        run: sudo apt-get update && sudo apt-get install -y iw alsa-utils pipewire-bin ffmpeg
       - name: Lint Typix changes
         run: python -m pyflakes qtypix typix_tests tools/build_typix.py tools/render_typix.py tools/benchmark_typix.py
       - name: Platform, input, package and keyboard routing tests

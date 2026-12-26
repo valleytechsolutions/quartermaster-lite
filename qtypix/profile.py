@@ -11,6 +11,13 @@ RADIO_SOCKET = "/run/quartermaster-typix/radio.sock"
 
 def configure():
     """Set private paths before importing the core's module-level defaults."""
+    # Debian's ordinary desktop/SSH environment can omit sbin even though iw
+    # and ip are installed there. Keep the caller's order, then add missing tools.
+    search = (os.environ.get("PATH") or os.defpath).split(os.pathsep)
+    for directory in ("/usr/sbin", "/sbin"):
+        if directory not in search:
+            search.append(directory)
+    os.environ["PATH"] = os.pathsep.join(search)
     state = Path(os.environ.get("XDG_STATE_HOME", str(Path.home() / ".local/state")))
     if not state.is_absolute():
         raise ValueError("XDG_STATE_HOME must be absolute")
