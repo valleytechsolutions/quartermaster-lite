@@ -10,7 +10,11 @@ package=$(find "$PWD/build" -maxdepth 1 -name 'quartermaster-typix_*_all.deb' -p
 ffmpeg -nostdin -v error -f lavfi -i 'sine=frequency=440:duration=0.2' -y /tmp/typix-test.mp3
 python3 -I - <<'PY'
 import importlib.util
+import grp
+import os
+import pwd
 import shutil
+import subprocess
 import sys
 sys.path.insert(0, '/usr/lib/quartermaster-typix')
 import qtypix
@@ -20,6 +24,16 @@ samples = tones.read_sound('/tmp/typix-test.mp3')
 assert len(samples) > 0 and float(abs(samples).max()) > 0
 assert importlib.util.find_spec('cryptography') is not None
 assert all(shutil.which(tool) for tool in ('rtl_adsb', 'usb_modeswitch', 'ip'))
+account = pwd.getpwnam('quartermaster-typix-helper')
+assert 0 < account.pw_uid < 1000
+assert account.pw_gid == grp.getgrnam('quartermaster-typix-helper').gr_gid
+assert account.pw_dir == '/nonexistent' and account.pw_shell == '/usr/sbin/nologin'
+assert not os.path.exists(account.pw_dir)
+lookup = subprocess.run(['getent', 'passwd', str(account.pw_uid)],
+                        env=dict(os.environ, SYSTEMD_NSS_DYNAMIC_BYPASS='1'),
+                        capture_output=True, text=True, check=True)
+assert lookup.stdout.startswith('quartermaster-typix-helper:')
+print('Non-login helper identity resolves with dynamic NSS lookups disabled.')
 print('Installed MP3 decoding and receiver dependencies passed.')
 PY
 runuser -u typix-test -- env SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy \
@@ -36,6 +50,7 @@ python3 -I - <<'PY'
 import os
 from pathlib import Path
 import py_compile
+import pwd
 import re
 root = Path('/usr/lib/quartermaster-typix')
 for module in ('qtypix/__init__.py', 'vendor/Quartermaster-Typix/quartermaster/__init__.py'):
@@ -48,6 +63,13 @@ for module in ('qtypix/__init__.py', 'vendor/Quartermaster-Typix/quartermaster/_
     py_compile.compile(str(source), doraise=True)
     source.write_bytes(current)
     os.utime(source, ns=(stamp.st_atime_ns, stamp.st_mtime_ns))
+    # Earlier Windows-built packages had permissive code directories and
+    # user-owned bytecode caches. A fresh-install permission check misses this.
+    source.parent.chmod(0o777)
+    cache = source.parent / '__pycache__'
+    user = pwd.getpwnam('typix-test')
+    os.chown(cache, user.pw_uid, user.pw_gid)
+    cache.chmod(0o775)
 PY
 python3 -I -B - <<'PY'
 import sys
@@ -74,6 +96,7 @@ for module in (qtypix, quartermaster):
     expected = re.search(r'__version__ = "([0-9.]+)"', Path(module.__file__).read_text())[1]
     assert module.__version__ == expected
 assert not any(path.stat().st_mode & 0o022 for path in Path('/usr/lib/quartermaster-typix').rglob('*') if path.is_dir())
+assert all(path.stat().st_uid == 0 for path in Path('/usr/lib/quartermaster-typix').rglob('*') if path.is_dir())
 print('Upgrade removed stale bytecode and installed directories have safe permissions.')
 PY
 apt-get remove -y quartermaster-typix

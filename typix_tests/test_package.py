@@ -23,16 +23,25 @@ def test_package_stages_current_core_and_separate_profile(tmp_path):
     socket = (tree / "usr/lib/systemd/system/quartermaster-typix-radio.socket").read_text()
     assert "ListenSequentialPacket=/run/quartermaster-typix/radio.sock" in socket
     assert "SocketGroup=quartermaster-radio" in socket
+    service = (tree / "usr/lib/systemd/system/quartermaster-typix-radio.service").read_text()
+    original = (ROOT / "vendor/Quartermaster-Typix/packaging/quartermaster-radio.service").read_text()
+    expected = original.replace("quartermaster-radio-helper", "quartermaster-typix-helper")
+    expected = expected.replace("quartermaster-radio.", "quartermaster-typix-radio.")
+    expected = expected.replace("/usr/lib/quartermaster/", "/usr/lib/quartermaster-typix/")
+    expected = expected.replace("quartermaster-radiod", "quartermaster-typix-radiod")
+    assert service == expected
+    assert "DynamicUser=yes" in service
+    assert "User=quartermaster-typix-helper" in service
     helper = (app / "vendor/Quartermaster-Typix/quartermaster/radio/helper_client.py").read_text()
     assert 'os.environ.get("QM_RADIO_SOCKET")' in helper
     control = (tree / "DEBIAN/control").read_text()
-    assert "Version: 0.1.3~preview1" in control
+    assert "Version: 0.1.4~preview1" in control
     depends = next(line for line in control.splitlines() if line.startswith("Depends: "))
     packages = {item.strip().split()[0] for item in depends.removeprefix("Depends: ").split(",")}
     # A clean install must support the formats and USB receivers exposed by the UI,
     # including when the administrator disables apt's optional recommendations.
     assert {"ffmpeg", "python3-cryptography", "rtl-sdr", "usb-modeswitch",
-            "iproute2", "ca-certificates", "libnss-systemd"} <= packages
+            "iproute2", "ca-certificates", "adduser"} <= packages
     assert not {"python3-spidev", "python3-smbus", "python3-libgpiod"} & packages
     assert not any((tree / path).exists() for path in ("home", "boot", "etc/asound.conf"))
     assert all(path.stat().st_mode & 0o777 == 0o755 for path in tree.rglob("*") if path.is_dir())

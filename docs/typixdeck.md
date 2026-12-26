@@ -20,11 +20,11 @@ Keep its display overlays, touch driver, USB audio kernel, battery driver and ma
 services installed. The application package does not replace the OS, kernel, boot
 configuration, keyboard firmware or ESP32 firmware.
 
-1. Download the reviewed `quartermaster-typix_0.1.3~preview1_all.deb` package.
+1. Download the reviewed `quartermaster-typix_0.1.4~preview1_all.deb` package.
 2. In a terminal in the download folder, run:
 
    ```sh
-   sudo apt install ./quartermaster-typix_0.1.3~preview1_all.deb
+   sudo apt install ./quartermaster-typix_0.1.4~preview1_all.deb
    sudo quartermaster-typix-setup-user "$USER"
    ```
 
@@ -128,8 +128,10 @@ policy, GPS gating or saved-data formats are changed by this port.
 The app adds missing `/usr/sbin` and `/sbin` entries to its own command search path so
 installed radio tools can be found in a standard Debian desktop session. This does not
 change the user's system environment or regulatory restrictions.
-The package includes `libnss-systemd` as a dependency so NetworkManager can identify
-the sandboxed radio helper's temporary service account. Upgrade scripts clean only
+The radio helper uses a dedicated, non-login `quartermaster-typix-helper` system
+account so Debian's D-Bus daemon can authenticate it. Its capability limits,
+filesystem restrictions and radio ownership checks remain in place. The package
+does not change system-wide D-Bus policy. Upgrade scripts clean only
 this package's Python bytecode caches, including when reproducible source timestamps
 match the previous build. User profiles and sound libraries remain outside the package.
 Typix logs identify the display as `1024x768`; the WiGLE columns and GPS requirements

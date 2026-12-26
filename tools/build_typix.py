@@ -39,6 +39,10 @@ def stage(destination):
     for suffix in ("socket", "service"):
         text = (CORE / ("packaging/quartermaster-radio." + suffix)).read_text()
         # Only names and paths change. The reviewed core helper and sandbox are preserved.
+        # dbus-daemon cannot resolve transient service users on some Debian images.
+        # postinst creates this non-login account; DynamicUser retains its hardening
+        # while systemd uses the existing, statically allocated identity.
+        text = text.replace("quartermaster-radio-helper", "quartermaster-typix-helper")
         text = text.replace("quartermaster-radio.", "quartermaster-typix-radio.")
         text = text.replace("/run/quartermaster/", "/run/quartermaster-typix/")
         text = text.replace("/usr/lib/quartermaster/", "/usr/lib/quartermaster-typix/")
@@ -58,7 +62,7 @@ Maintainer: valleytechsolutions <178694271+valleytechsolutions@users.noreply.git
 Section: net
 Priority: optional
 Installed-Size: {size}
-Depends: python3 (>= 3.11), python3-pil, python3-pygame, python3-numpy, python3-serial, python3-dbus, python3-cryptography, iw, iproute2, wireless-tools, network-manager, bluez, alsa-utils, pulseaudio-utils, ffmpeg, rtl-sdr, usb-modeswitch, libusb-1.0-0, ca-certificates, adduser, udev, systemd, libnss-systemd, procps
+Depends: python3 (>= 3.11), python3-pil, python3-pygame, python3-numpy, python3-serial, python3-dbus, python3-cryptography, iw, iproute2, wireless-tools, network-manager, bluez, alsa-utils, pulseaudio-utils, ffmpeg, rtl-sdr, usb-modeswitch, libusb-1.0-0, ca-certificates, adduser, udev, systemd, procps
 Recommends: libasound2-plugins, pipewire-bin
 Suggests: pipewire-alsa, libspa-0.2-bluetooth, firmware-mediatek, firmware-realtek
 Homepage: https://github.com/valleytechsolutions/quartermaster-lite
