@@ -1,15 +1,42 @@
-# Quartermaster Typix — development preview
+# Quartermaster Typix 0.1.5 — preview 1
 
 Quartermaster Typix is an application for the **standard TypixDeck**, with a native
-1024×768 interface and the pinned Quartermaster 1.5.12 collection core. This preview
-still needs complete physical acceptance. Do not flash a Hackberry image onto
-a TypixDeck: its display, touch controller, audio and battery drivers are different.
+1024×768 interface and the pinned Quartermaster 1.5.12 collection core. This release
+has been checked on a TypixDeck CM4 running the manufacturer's Debian 13 desktop,
+with a USB GPS and an ALFA MT7921U tri-band adapter. CM5 and other OS combinations
+still need physical acceptance. This is an application package for a working Typix
+desktop, not a flashable OS image.
+
+**[Download the Typix 0.1.5 preview](https://github.com/valleytechsolutions/quartermaster-lite/releases/tag/v0.1.5-typix-preview.1)** ·
+[Copy-ready installation instructions](typix-install.md)
+
+Use the package named **quartermaster-typix**. The Hackberry image and the
+quartermaster-lite-desktop package target different hardware and launchers.
 
 These are the actual application renderer at 1024×768 with synthetic demonstration
 data, not photographs or measurements from a physical TypixDeck.
 
 ![Typix home](images/typix-home.png)
 ![Typix wardrive](images/typix-wardrive-live.png)
+
+### Alert cards
+
+Category colors, confidence and signal readings remain visible without covering
+the drive counters. Tap the card to dismiss it or select **Quiet 10 min**.
+The warning badge animates briefly; the detection and tone rules remain in the core.
+
+![Animated Typix alert with synthetic data](images/typix-alert.gif)
+
+### Save feedback
+
+The original compass and spyglass provide feedback while logs are saved and radio
+ownership is restored. Actual saves may finish before the illustrated loop completes.
+There is no extra delay or artificial progress percentage.
+
+![Typix save animation](images/typix-saving.gif)
+
+### Device controls
+
 ![Configurable shortcuts](images/typix-shortcuts.png)
 ![Radio assignments](images/typix-radio-assignments.png)
 
@@ -20,24 +47,36 @@ Keep its display overlays, touch driver, USB audio kernel, battery driver and ma
 services installed. The application package does not replace the OS, kernel, boot
 configuration, keyboard firmware or ESP32 firmware.
 
-1. Download the reviewed `quartermaster-typix_0.1.5~preview1_all.deb` package.
-2. In a terminal in the download folder, run:
+1. Save any active drive and quit Quartermaster before upgrading.
+2. Download `quartermaster-typix_0.1.5~preview1_all.deb` and `SHA256SUMS.txt` from
+   the [Typix release](https://github.com/valleytechsolutions/quartermaster-lite/releases/tag/v0.1.5-typix-preview.1).
+3. In a terminal in the download folder, verify and install:
 
    ```sh
-   sudo apt install ./quartermaster-typix_0.1.5~preview1_all.deb
+   sha256sum --check SHA256SUMS.txt &&
+   sudo apt install ./quartermaster-typix_0.1.5~preview1_all.deb &&
    sudo quartermaster-typix-setup-user "$USER"
    ```
 
-3. Log out of the desktop, then log back in to apply group membership.
-4. Open **Quartermaster Typix** from the application menu. It opens full screen; the
+4. On first installation, log out of the desktop and log back in to apply group
+   membership. Check `quartermaster-typix --version`; it should report Typix 0.1.5
+   with Quartermaster 1.5.12.
+5. Open **Quartermaster Typix** from the application menu. It opens full screen; the
    launcher also offers **Open in a window**. The command is `quartermaster-typix`;
    add `--window` for a resizable window.
-5. Choose your actual radio country. Plug in your GPS and supported USB receivers.
+6. Choose your actual radio country. Plug in your GPS and supported USB receivers.
    Open **Hardware** to review them. Tap a host adapter to set an optional band subset.
    Connected/routed adapters and active collection retain the core's assignment guards.
-6. Under **Settings**, choose the alert categories, tones and volume you want.
+7. Under **Settings**, choose the alert categories, tones and volume you want.
    **Device health & audio** includes a speaker preview. Listen to it before relying
    on audible alerts.
+
+Upgrades preserve existing category and scan-mode choices. To enable all supported
+alert categories, use **Settings → Drive Alerts → Alert me about** and enable the
+categories you want. **Popular + full sweeps** is an optional channel schedule;
+Auto remains the default. These choices do not change tone assignments or evidence
+requirements. Start a wardrive after checking Hardware; located logging waits for
+a usable GPS fix. Finish with **Stop + save** before disconnecting receivers.
 
 Settings and logs use `${XDG_STATE_HOME:-~/.local/state}/quartermaster-typix`.
 The radio helper uses `/run/quartermaster-typix/radio.sock`. The launcher exports
@@ -144,10 +183,26 @@ python3 tools/render_typix.py --out build/typix-screens --tour --animated-home
 python3 tools/build_typix.py --out build
 ```
 
-Physical acceptance is still required: keyboard layers and shortcuts; touch edges and
-dragging; actual speaker playback and output recovery; battery/discharge/charging;
-GPS fix/loss/reconnect; Wi-Fi/Bluetooth reception and hotplug; USB LoRa ownership;
-screen ownership switching; sustained collection and exit; install/upgrade preservation.
+### Validation and limits
+
+On the standard TypixDeck CM4, installation and upgrade preserved settings and logs.
+Touch navigation, plausible battery readings, clear speaker playback, visible natural
+alert cards, Wi-Fi/BLE collection, saved CSVs and return to the desktop were checked.
+The final two drives saved 127 and 128 located rows with Wi-Fi observations on all
+three bands. Saved summaries agreed with the CSVs; neither run had scan errors,
+GPS loss or record-writing errors. Collection continued during sound playback.
+
+The same runtime passed 84 Typix tests, 259 selected scheduling/recording tests and
+a separate 389-test alert/recording suite in ARM64 Linux emulation. Those suites
+overlap and are not a combined unique-test count. Package startup, upgrade, removal
+and preservation checks also passed. The save animation passed rendering and SDL
+tests; its brief physical display was not visually confirmed. An earlier run had
+a transient USB scan error that recovered, so uninterrupted reception is not claimed.
+
+Remaining hardware acceptance includes the complete keyboard shortcut matrix,
+CM5, other Linux distributions, low-battery/charging transitions, audio-output
+recovery, GPS/radio hotplug, multiple simultaneous USB receivers, USB LoRa, and
+sustained moving-route collection. The optional keyboard firmware is not accepted.
 USB band assignments are available where supported by the adapter, driver and regulatory
 domain. They do not enable missing 6 GHz hardware support.
 
@@ -179,7 +234,7 @@ use this allocator:
 
 The built-in adapter retains its NetworkManager/internet role. Fresh completed coverage
 can be accounted for by the allocator; unsupported independent scanners and temporary
-handoffs may overlap. Coverage expands before it is reduced during recovery, rather
+radio transfers may overlap. Coverage expands before it is reduced during recovery, rather
 than hiding channels when a receiver disappears. Hardware and performance pages report
 the actual sharing, fallback and unavailable-channel states. Per-channel dwell timing
 still belongs to the driver; popular revisits do not force a shorter dwell.
