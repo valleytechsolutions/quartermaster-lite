@@ -16,10 +16,10 @@ and paste this complete block:
   mkdir -p "$HOME/Downloads/quartermaster-typix-0.1.5"
   cd "$HOME/Downloads/quartermaster-typix-0.1.5"
   release='https://github.com/valleytechsolutions/quartermaster-lite/releases/download/v0.1.5-typix-preview.1'
-  curl --fail --location --retry 3 "$release/quartermaster-typix_0.1.5~preview1_all.deb" -o quartermaster-typix_0.1.5~preview1_all.deb
+  curl --fail --location --retry 3 "$release/quartermaster-typix_0.1.5.preview1_all.deb" -o quartermaster-typix_0.1.5.preview1_all.deb
   curl --fail --location --retry 3 "$release/SHA256SUMS.txt" -o SHA256SUMS.txt
   sha256sum --check SHA256SUMS.txt
-  sudo apt install ./quartermaster-typix_0.1.5~preview1_all.deb
+  sudo apt install ./quartermaster-typix_0.1.5.preview1_all.deb
   sudo quartermaster-typix-setup-user "$USER"
   quartermaster-typix --version
 )
@@ -29,6 +29,9 @@ If `curl` is unavailable, download the package and `SHA256SUMS.txt` from the
 [release page](https://github.com/valleytechsolutions/quartermaster-lite/releases/tag/v0.1.5-typix-preview.1)
 using the browser, then run the verification and installation commands from that
 download directory. Stop if checksum verification fails.
+
+The GitHub asset uses `.preview1` in its filename. The installed Debian package
+version remains `0.1.5~preview1`; this preserves preview upgrade ordering.
 
 On first installation, log out of the desktop and log back in so the added radio
 and USB group memberships take effect. Open **Quartermaster Typix** from the

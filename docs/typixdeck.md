@@ -48,13 +48,13 @@ services installed. The application package does not replace the OS, kernel, boo
 configuration, keyboard firmware or ESP32 firmware.
 
 1. Save any active drive and quit Quartermaster before upgrading.
-2. Download `quartermaster-typix_0.1.5~preview1_all.deb` and `SHA256SUMS.txt` from
+2. Download `quartermaster-typix_0.1.5.preview1_all.deb` and `SHA256SUMS.txt` from
    the [Typix release](https://github.com/valleytechsolutions/quartermaster-lite/releases/tag/v0.1.5-typix-preview.1).
 3. In a terminal in the download folder, verify and install:
 
    ```sh
    sha256sum --check SHA256SUMS.txt &&
-   sudo apt install ./quartermaster-typix_0.1.5~preview1_all.deb &&
+   sudo apt install ./quartermaster-typix_0.1.5.preview1_all.deb &&
    sudo quartermaster-typix-setup-user "$USER"
    ```
 
