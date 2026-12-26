@@ -1,0 +1,130 @@
+name: Typix validation
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: typix-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  application:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - python: '3.11'
+            packages: pillow==9.4.0 numpy==1.24.2
+          - python: '3.13'
+            packages: pillow==11.1.0 numpy==2.2.4
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          submodules: recursive
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m pip install ${{ matrix.packages }} pygame==2.6.1 pyserial pyyaml pytest pyflakes cryptography
+      - name: Install radio and audio tools used by platform tests
+        run: sudo apt-get update && sudo apt-get install -y iw alsa-utils pipewire-bin ffmpeg
+      - name: Lint Typix changes
+        run: python -m pyflakes qtypix typix_tests tools/build_typix.py tools/render_typix.py tools/benchmark_typix.py
+      - name: Platform, input, package and keyboard routing tests
+        env:
+          SDL_VIDEODRIVER: dummy
+          SDL_AUDIODRIVER: dummy
+        run: python -m pytest -q typix_tests
+      - name: Render Typix interface
+        run: python tools/render_typix.py --out build/typix-screens --tour
+      - name: Measure synthetic composition cost
+        run: python tools/benchmark_typix.py --out build/typix-benchmark.json
+      - name: Validate the pinned collection core
+        working-directory: vendor/Quartermaster-Typix
+        run: |
+          mkdir -p tests/vendor
+          curl -fsSL --retry 3 https://raw.githubusercontent.com/CardputerZero/packages/5d55615e69cda109bdf20ea4a8e69c528bc19374/.github/scripts/install_path_policy.py -o tests/vendor/install_path_policy.py
+          package=$(python tools/build_deb.py --out build)
+          QUARTERMASTER_STORE_DEB="$package" python -m pytest -q -rs --durations=12 tests
+      - name: Build Typix package
+        run: python tools/build_typix.py --out build
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: matrix.python == '3.13'
+        with:
+          name: quartermaster-typix-preview
+          path: |
+            build/quartermaster-typix_*.deb
+            build/typix-screens/*.png
+            build/typix-benchmark.json
+
+  package:
+    runs-on: ubuntu-24.04
+    container: debian:trixie
+    steps:
+      - run: apt-get update && apt-get install -y git ca-certificates python3 dpkg-dev desktop-file-utils
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          submodules: recursive
+      - name: Install, upgrade and remove in a disposable container
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          python3 tools/build_typix.py --out build
+          apt-get install -y ./build/quartermaster-typix_*_all.deb
+          desktop-file-validate /usr/share/applications/quartermaster-typix.desktop
+          useradd -m -s /bin/bash typix-test
+          quartermaster-typix-setup-user typix-test
+          runuser -u typix-test -- /usr/bin/quartermaster-typix --version
+          sh tools/test_typix_package.sh
+
+  keyboard:
+    name: Optional keyboard firmware build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.11'
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          repository: qmk/qmk_firmware
+          ref: 75a037d2f0f9c54bad8e2f68ae82134559c92f22
+          path: build/qmk
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          repository: TypixNode/TypixDeck-keyboard-firmware
+          ref: e7832754567bc008b9e117d728794d9f9f75278a
+          path: build/qmk/keyboards/keebdeck_6r11c
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-arm-none-eabi binutils-arm-none-eabi libnewlib-arm-none-eabi libhidapi-hidraw0 dfu-util
+          python -m pip install qmk==1.2.0 -r build/qmk/requirements.txt
+          git -C build/qmk submodule update --init lib/chibios lib/chibios-contrib lib/printf lib/lufa
+      - name: Compile the manufacturer's baseline
+        working-directory: build/qmk
+        run: |
+          qmk compile -kb keebdeck_6r11c -km default
+          arm-none-eabi-size .build/keebdeck_6r11c_default.elf
+      - name: Apply and compile the optional app-key bank
+        run: |
+          board=build/qmk/keyboards/keebdeck_6r11c
+          cp hardware/typix-keyboard/shortcut_router.h "$board/"
+          git -C "$board" apply --check "$GITHUB_WORKSPACE/hardware/typix-keyboard/board-hook.patch"
+          git -C "$board" apply "$GITHUB_WORKSPACE/hardware/typix-keyboard/board-hook.patch"
+          cd build/qmk
+          qmk compile -kb keebdeck_6r11c -km default
+          arm-none-eabi-size .build/keebdeck_6r11c_default.elf
+          sha256sum keebdeck_6r11c_default.bin
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: typix-keyboard-unflashed-candidate
+          path: |
+            build/qmk/keebdeck_6r11c_default.bin
+            hardware/typix-keyboard/README.md

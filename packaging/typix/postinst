@@ -1,0 +1,37 @@
+#!/bin/sh
+set -eu
+if [ "$1" = configure ]; then
+    # Reproducible builds can preserve both source size and timestamp across
+    # updates. Python -B prevents new caches, but still reads stale existing ones.
+    py3clean -p quartermaster-typix
+    # dpkg preserves modes of existing directories. Migrate permissive
+    # directories from older desktop packages; profiles are stored elsewhere.
+    test ! -L /usr/lib/quartermaster-typix
+    find /usr/lib/quartermaster-typix -type d -exec chown root:root {} + -exec chmod 0755 {} +
+    for group in quartermaster-radio quartermaster-usbreset; do
+        getent group "$group" >/dev/null || addgroup --system "$group"
+    done
+    # A persistent identity is needed for dbus-daemon's system-bus authentication.
+    # Do not alter global D-Bus policy or grant the helper a root identity.
+    if ! getent passwd quartermaster-typix-helper >/dev/null; then
+        adduser --system --group --no-create-home --home /nonexistent \
+            --shell /usr/sbin/nologin quartermaster-typix-helper
+    fi
+    python3 -I -B - <<'PY'
+import grp
+import pwd
+account = pwd.getpwnam('quartermaster-typix-helper')
+if not (0 < account.pw_uid < 1000
+        and account.pw_dir == '/nonexistent'
+        and account.pw_shell == '/usr/sbin/nologin'
+        and account.pw_gid == grp.getgrnam('quartermaster-typix-helper').gr_gid):
+    raise SystemExit('Unexpected quartermaster-typix-helper account; refusing to start the radio service.')
+PY
+    if [ -d /run/systemd/system ]; then
+        systemctl daemon-reload
+        systemctl enable --now quartermaster-typix-radio.socket
+        systemctl try-restart quartermaster-typix-radio.service
+    fi
+    if command -v udevadm >/dev/null; then udevadm control --reload-rules || true; fi
+    echo 'Next: sudo quartermaster-typix-setup-user "$USER", then log out and back in.'
+fi
