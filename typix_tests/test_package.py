@@ -26,15 +26,16 @@ def test_package_stages_current_core_and_separate_profile(tmp_path):
     helper = (app / "vendor/Quartermaster-Typix/quartermaster/radio/helper_client.py").read_text()
     assert 'os.environ.get("QM_RADIO_SOCKET")' in helper
     control = (tree / "DEBIAN/control").read_text()
-    assert "Version: 0.1.2~preview1" in control
+    assert "Version: 0.1.3~preview1" in control
     depends = next(line for line in control.splitlines() if line.startswith("Depends: "))
     packages = {item.strip().split()[0] for item in depends.removeprefix("Depends: ").split(",")}
     # A clean install must support the formats and USB receivers exposed by the UI,
     # including when the administrator disables apt's optional recommendations.
     assert {"ffmpeg", "python3-cryptography", "rtl-sdr", "usb-modeswitch",
-            "iproute2", "ca-certificates"} <= packages
+            "iproute2", "ca-certificates", "libnss-systemd"} <= packages
     assert not {"python3-spidev", "python3-smbus", "python3-libgpiod"} & packages
     assert not any((tree / path).exists() for path in ("home", "boot", "etc/asound.conf"))
+    assert all(path.stat().st_mode & 0o777 == 0o755 for path in tree.rglob("*") if path.is_dir())
     for name in ("preinst", "postinst", "prerm", "postrm"):
         assert b"\r\n" not in (tree / "DEBIAN" / name).read_bytes()
         subprocess.run(["sh", "-n", str(tree / "DEBIAN" / name)], check=True)

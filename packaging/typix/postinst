@@ -1,6 +1,9 @@
 #!/bin/sh
 set -eu
 if [ "$1" = configure ]; then
+    # Reproducible builds can preserve both source size and timestamp across
+    # updates. Python -B prevents new caches, but still reads stale existing ones.
+    py3clean -p quartermaster-typix
     for group in quartermaster-radio quartermaster-usbreset; do
         getent group "$group" >/dev/null || addgroup --system "$group"
     done

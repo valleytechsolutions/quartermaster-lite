@@ -58,7 +58,7 @@ Maintainer: valleytechsolutions <178694271+valleytechsolutions@users.noreply.git
 Section: net
 Priority: optional
 Installed-Size: {size}
-Depends: python3 (>= 3.11), python3-pil, python3-pygame, python3-numpy, python3-serial, python3-dbus, python3-cryptography, iw, iproute2, wireless-tools, network-manager, bluez, alsa-utils, pulseaudio-utils, ffmpeg, rtl-sdr, usb-modeswitch, libusb-1.0-0, ca-certificates, adduser, udev, systemd, procps
+Depends: python3 (>= 3.11), python3-pil, python3-pygame, python3-numpy, python3-serial, python3-dbus, python3-cryptography, iw, iproute2, wireless-tools, network-manager, bluez, alsa-utils, pulseaudio-utils, ffmpeg, rtl-sdr, usb-modeswitch, libusb-1.0-0, ca-certificates, adduser, udev, systemd, libnss-systemd, procps
 Recommends: libasound2-plugins, pipewire-bin
 Suggests: pipewire-alsa, libspa-0.2-bluetooth, firmware-mediatek, firmware-realtek
 Homepage: https://github.com/valleytechsolutions/quartermaster-lite
@@ -67,8 +67,14 @@ Description: Quartermaster interface for Linux handheld desktops
  Uses the pinned Quartermaster collection engine and a separate user profile.
 ''', newline="\n")
     for file in destination.rglob("*"):
-        if file.is_file():
+        if file.is_dir():
+            # copytree preserves source directory modes, including a Windows
+            # checkout's permissive modes. Installed application code is read-only
+            # to ordinary desktop users, including the root helper's imports.
+            file.chmod(0o755)
+        elif file.is_file():
             file.chmod(0o755 if file.stat().st_mode & 0o111 else 0o644)
+    destination.chmod(0o755)
     return version
 
 
