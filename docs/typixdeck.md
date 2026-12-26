@@ -20,11 +20,11 @@ Keep its display overlays, touch driver, USB audio kernel, battery driver and ma
 services installed. The application package does not replace the OS, kernel, boot
 configuration, keyboard firmware or ESP32 firmware.
 
-1. Download the reviewed `quartermaster-typix_0.1.4~preview1_all.deb` package.
+1. Download the reviewed `quartermaster-typix_0.1.5~preview1_all.deb` package.
 2. In a terminal in the download folder, run:
 
    ```sh
-   sudo apt install ./quartermaster-typix_0.1.4~preview1_all.deb
+   sudo apt install ./quartermaster-typix_0.1.5~preview1_all.deb
    sudo quartermaster-typix-setup-user "$USER"
    ```
 
@@ -188,6 +188,24 @@ No Kismet comparison or physical throughput improvement has been established by 
 tests. A useful comparison needs the same receivers, antennas, legal channel set,
 route, interval and GPS conditions, measuring discovery latency and unique located
 networks as well as scan completion times.
+
+## Alerts and display feedback
+
+The native Home, Wardrive and Settings pages use the same current alert events,
+category colors, confidence labels, grouping and signal readings as the Cardputer
+interface. Tap an alert to dismiss it, or tap **Quiet 10 min** to use the existing
+temporary quiet control. Del and Q retain their keyboard actions. Top wardrive alerts
+sit below the counters and band totals. Confirmation messages take precedence;
+tapping a confirmation does not dismiss a hidden alert.
+
+A small warning badge animates for three seconds and then stays still. The SDL display
+thread updates only that cached 64×64 area; it does not call the scanner or audio queue.
+During normal Stop + save, an animated compass surrounds the original spyglass while
+the existing log flush and radio restoration finish. It has no artificial delay or
+percentage. Low-battery warnings keep their existing priority.
+
+Alert categories, tones, volume and evidence requirements remain saved configuration.
+The sound preview plays a tone without fabricating a detection or log entry.
 
 ## Manufacturer references
 

@@ -65,8 +65,19 @@ class TypixApp(core.App):
         return self.lite.render(self, picture, self.banners())
 
     def busy(self, text):
-        self.display.show(self.lite.notice(text))
+        picture = self.lite.saving(text) if getattr(self, "_saving_wardrive", False) else self.lite.notice(text)
+        self.display.show(picture)
         self._deaf = True
+
+    def stop_wardrive(self, *args, **kwargs):
+        # The existing SDL owner animates only the small compass inset while
+        # the original save completes. No worker, timer or delay owns the save.
+        self._saving_wardrive = True
+        try:
+            return super().stop_wardrive(*args, **kwargs)
+        finally:
+            self._saving_wardrive = False
+            self.dirty = True
 
     def booted(self):
         super().booted()

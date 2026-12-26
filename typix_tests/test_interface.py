@@ -345,3 +345,143 @@ def test_wardrive_page_can_render_after_collection_stops(app):
     assert app.compose().size == (1024, 768)
     app.drive = None
     assert app.compose().size == (1024, 768)
+
+
+def test_save_animation_wraps_the_real_save_without_adding_a_worker(app, monkeypatch):
+    from qmlite import compass
+    app.cfg.update(ble=False, adsb=False, lora=False)
+    assert app.start_wardrive(ask=False)
+    frames = []
+    monkeypatch.setattr(app.display, "show", frames.append)
+    stop = app.drive.stop
+
+    def saving():
+        frame = frames[-1]
+        assert frame.size == (1024, 768)
+        x, y, ink = frame.info["idle_dial"]
+        side = 2 * compass.HALF + 1
+        tile = frame.crop((x, y, x + side, y + side))
+        first, next_frame = compass.glint(tile, ink, 0), compass.glint(tile, ink, 2)
+        assert first.tobytes() != next_frame.tobytes()
+        # The moving rim must never rotate or obscure the original spyglass.
+        assert first.crop((65, 65, 126, 126)).tobytes() == next_frame.crop((65, 65, 126, 126)).tobytes()
+        assert "idle_symbols" not in frame.info and "control_regions" not in frame.info
+        return stop()
+    monkeypatch.setattr(app.drive, "stop", saving)
+    app.stop_wardrive(upload=False)
+    assert not app.wardriving and not app._saving_wardrive
+    assert "idle_dial" not in app.compose().info
+
+
+def test_save_animation_does_not_hide_storage_failures(app, monkeypatch):
+    app.cfg.update(ble=False, adsb=False, lora=False)
+    assert app.start_wardrive(ask=False)
+
+    def failed():
+        raise OSError("Storage unavailable")
+    with monkeypatch.context() as patch:
+        patch.setattr(app.drive, "stop", failed)
+        with pytest.raises(OSError, match="Storage unavailable"):
+            app.stop_wardrive(upload=False)
+    assert not app._saving_wardrive and app.dirty
+    assert "idle_dial" not in app.compose().info
+
+
+def test_low_battery_save_keeps_its_priority_warning(app, monkeypatch):
+    app.cfg.update(ble=False, adsb=False, lora=False)
+    assert app.start_wardrive(ask=False)
+    monkeypatch.setattr(app.lite, "saving", lambda _: pytest.fail("Low-battery warning replaced"))
+    app.stop_wardrive(upload=False, low_battery=True)
+    assert not app.wardriving and not app._saving_wardrive
+
+
+@pytest.mark.parametrize("valid", [True, False])
+def test_field_station_shows_real_gps_and_alert_selection(app, drawn, valid):
+    app.gps.fix = dict(app.gps.fix, valid=valid)
+    app.home()
+    app.compose()
+    words = "\n".join(row[0] for row in drawn)
+    assert "Chart the airwaves" in words and "Ready to record" not in words
+    assert ("GPS FIX" if valid else "GPS SEARCH") in words
+    assert ("5 alert categories enabled" if valid else "Recording waits for a valid GPS fix.") in words
+
+
+@pytest.mark.parametrize("action", ["dismiss", "quiet"])
+@pytest.mark.parametrize("place", ["top", "bottom"])
+@pytest.mark.parametrize("category,tone", [("flock", "caw"), ("axon", "siren")])
+def test_core_detection_selects_tone_and_visible_typix_banner(app, drawn, tmp_path, place, category, tone, action):
+    from tests.test_drive_watch import AXON_BLE, FLOCK_BLE, Player, watch
+    app.cfg.update(ble=False, adsb=False, lora=False, alert_place=place)
+    assert app.start_wardrive(ask=False)
+    original = app.drive.watch
+
+    class Sound(Player):
+        def play(self, tone, volume="high", kind=None, priority=50, preview=False, each=False):
+            self.calls.append((tone, volume, kind))
+            return True
+    detector = watch(tmp_path / "alert-fixture", player=Sound(), **app.cfg)
+    try:
+        app.drive.watch = detector
+        detector.offer_ble(FLOCK_BLE if category == "flock" else AXON_BLE)
+        detector.drain()
+        assert detector.summary() == {category: 1}
+        assert detector.player.calls == [(tone, app.cfg["drive_alert_volume"], category)]
+        app.toast_until = 0
+        label = detector.banner()["alert"]["label"]
+        frame = app.compose()
+        assert "drive" in app.banners()
+        assert label in "\n".join(row[0] for row in drawn)
+        box = next(box for box, key in app.lite.targets if key == "BACKSPACE")
+        assert 0 <= box[0] < box[2] < 1024 and 0 <= box[1] < box[3] < 768
+        assert box[1] > 320  # Counts and all three band totals stay visible.
+        assert "idle_dial" not in frame.info
+        assert frame.info["alert_pulse"].draw(0).size == (64, 64)
+        words = "\n".join(row[0] for row in drawn)
+        assert "WARDRIVE ALERT" in words and "dBm" in words and "Quiet 10 min" in words
+        # A confirmation temporarily covers the banner; tapping it must not
+        # dismiss an alert the user cannot currently see.
+        app.toast("Settings saved")
+        confirmation = app.compose()
+        assert "alert_pulse" not in confirmation.info
+        assert not any(key in ("BACKSPACE", "Q") for _, key in app.lite.targets)
+        assert detector.banner() is not None
+        app.toast_until = 0
+        app.compose()
+        hit = next(box for box, key in app.lite.targets if key == ("Q" if action == "quiet" else "BACKSPACE"))
+        gesture = Gestures(lambda: app.lite.targets, lambda: app.lite.scroll)
+        x, y = (hit[0] + hit[2]) / 2, (hit[1] + hit[3]) / 2
+        gesture.feed("down", x, y, 0)
+        keys = gesture.feed("up", x, y, 0.1)
+        assert len(keys) == 1 and app.banner_key(keys[0])
+        assert "drive" not in app.banners()
+        assert bool(detector.quiet_left()) == (action == "quiet")
+    finally:
+        detector.stop()
+        app.drive.watch = original
+
+
+def test_alert_animation_is_small_bounded_and_does_not_change_its_symbol():
+    from qtypix.alert_view import Pulse, tile
+    pulse = Pulse(20, 30, (235, 90, 80), (40, 16, 19), 100.0)
+    assert pulse.pose(100.0) != pulse.pose(100.5)
+    assert pulse.pose(103.0) == pulse.pose(1000000.0) == 2
+    first, second = pulse.draw(0), pulse.draw(2)
+    assert first.tobytes() != second.tobytes()
+    assert first.crop((10, 10, 54, 53)).tobytes() == second.crop((10, 10, 54, 53)).tobytes()
+    assert pulse.draw(0) is first
+    assert tile.cache_info().maxsize == 64
+
+
+def test_recon_banner_preserves_confidence_signal_and_group_count(app, drawn, monkeypatch):
+    from qtypix import alert_view
+    event = dict(category="glasses", label="Smart glasses", confidence=2, address="00:11:22:33:44:55",
+                 name="Example", time=100, rssi=-65)
+    monkeypatch.setattr(alert_view.source, "fresh_alert", lambda _: event)
+    monkeypatch.setattr(app.recon, "clock", lambda: 101)
+    app.recon.unseen_alerts = 3
+    app.toast_until = 0
+    image = app.lite.render(app, None, ("recon",))
+    words = "\n".join(row[0] for row in drawn)
+    assert "RECON ALERT" in words and "+2" in words and "-65 dBm" in words
+    assert "Example" in words and "Quiet 10 min" not in words
+    assert "alert_pulse" in image.info

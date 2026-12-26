@@ -49,17 +49,34 @@ def animated_home(frame, destination):
     frames[0].save(destination, save_all=True, append_images=frames[1:], duration=83, loop=0, optimize=True)
 
 
+def animated_alert(frame, destination):
+    pulse = frame.info["alert_pulse"]
+    palette = frame.convert("RGB").quantize(colors=256)
+    frames = []
+    for index in range(48):
+        current = frame.copy().convert("RGB")
+        current.paste(pulse.draw(pulse.pose(pulse.started + index / 8)), (pulse.x, pulse.y))
+        frames.append(current.quantize(palette=palette))
+    frames[0].save(destination, save_all=True, append_images=frames[1:], duration=125, loop=0, optimize=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--tour", action="store_true", help="also render the complete core screen tour")
     parser.add_argument("--animated-home", action="store_true", help="save an actual idle Home animation preview")
+    parser.add_argument("--animated-save", action="store_true", help="save the compass animation used while saving")
+    parser.add_argument("--animated-alert", action="store_true", help="save a synthetic alert presentation preview")
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="typix-render-") as temporary:
         root = Path(temporary)
         app = build(root)
         try:
+            saving = app.lite.saving("Saving the wardrive…")
+            saving.save(args.out / "saving.png")
+            if args.animated_save:
+                animated_home(saving, args.out / "typix-saving.gif")
             def shot(name):
                 if name.startswith(("top-board", "scout-")):
                     return  # Shared fixtures include GPIO-only routes unavailable on Typix.
@@ -94,6 +111,20 @@ def main():
             app.home()
             app.start_wardrive(ask=False)
             shot("wardrive-live")
+            from tests.test_drive_watch import AXON_BLE, Player, watch
+            original = app.drive.watch
+            detector = watch(root / "synthetic-alert", player=Player(), **app.cfg)
+            try:
+                app.drive.watch = detector
+                detector.offer_ble(AXON_BLE)
+                detector.drain()
+                app.toast_until = 0
+                shot("wardrive-alert")
+                if args.animated_alert:
+                    animated_alert(app.compose(), args.out / "typix-alert.gif")
+            finally:
+                detector.stop()
+                app.drive.watch = original
             app.home()
             shot("home-recording")
             app.navigate("Wardrive")

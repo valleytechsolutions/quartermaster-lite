@@ -1,6 +1,6 @@
 """TypixDeck's 4:3 interface. Collection state is read, never changed by drawing."""
 
-from PIL import Image
+from PIL import Image, ImageDraw
 from qmlite import compass, controls, home_icons, keyboard
 from qmlite.render import LiteUI
 from quartermaster.ui import gfx, radio_screens, screens
@@ -18,6 +18,7 @@ from quartermaster.ui.screens.homewifi import HomeWifi
 from quartermaster.ui.screens.sounds import MySounds
 from qtypix.settings import ShortcutSettings, DeviceHealth
 from qtypix.shortcuts import KEYS, SYMBOLS
+from qtypix import alert_view
 
 WIDTH, HEIGHT = 1024, 768
 LEFT, RIGHT, TOP, BOTTOM = 218, 1004, 94, 740
@@ -223,11 +224,14 @@ class TypixUI(LiteUI):
             c.text((46, 283), "View current session  ›", self.tiny, TEXT)
             self.callback((20, 94, 1004, 310), lambda: app.navigate("Wardrive"))
         else:
-            status = "RECON ACTIVE" if app.recon_running else "READY" if ready else "GPS  /  STANDBY"
-            title = "Recon is active" if app.recon_running else "Ready to record" if ready else "Waiting for GPS"
+            status = "RECON ACTIVE" if app.recon_running else "FIELD STATION  /  GPS FIX" if ready else "FIELD STATION  /  GPS SEARCH"
+            title = "Reconnaissance live" if app.recon_running else "Chart the airwaves"
             c.text((46, 125), status, self.mono, GREEN if ready or app.recon_running else AMBER)
             c.text((44, 170), title, font("display", 43), TEXT, width=650)
-            c.text((46, 230), "Choose a workspace below to continue.", self.small, MUTED)
+            enabled = len(set(app.cfg.get("drive_alert_types", ()))) if app.cfg.get("drive_alerts", True) else 0
+            detail = (f"{enabled} alert categories enabled  ·  Select a workspace"
+                      if ready or app.recon_running else "Recording waits for a valid GPS fix.")
+            c.text((46, 230), detail, self.small, MUTED, width=650)
             wifi, bluetooth = len(app.hw.adapters), len(app.hw.bluetooth)
             c.text((46, 276), f"{wifi} Wi-Fi adapter{'s' if wifi != 1 else ''}  ·  "
                    f"{bluetooth} Bluetooth controller{'s' if bluetooth != 1 else ''}", self.tiny, MUTED)
@@ -501,12 +505,20 @@ class TypixUI(LiteUI):
                        "count": count, "visible": visible, "top": screen.top, "row": (bottom - top) / visible}
 
     def notice_banner(self, c, app, banners):
+        import time
+        toast = app.toast_text and time.monotonic() < app.toast_until
+        view = None if toast else alert_view.current(app, banners)
         text, color = self._message(app, banners)
         if not text:
             return
         c.image.info.pop("idle_dial", None)
         c.image.info.pop("idle_symbols", None)
         left = 20 if isinstance(app.screen, screens.Home) else LEFT
+        if view is not None:
+            # Match the Cardputer placement: top alerts leave drive counters visible.
+            y = (329 if isinstance(app.screen, screens.Wardrive) else TOP) if app.cfg.get("alert_place") == "top" else BOTTOM - 146
+            alert_view.paint(self, c, app, view, left, RIGHT, y)
+            return
         lines = c.wrap(text, RIGHT - left - 32, self.small)[:3]
         height = len(lines) * 28 + 24
         y = TOP if app.cfg.get("alert_place") == "top" else BOTTOM - height
@@ -514,7 +526,7 @@ class TypixUI(LiteUI):
         c.rect((left, y, RIGHT, y + height), fill=SURFACE, outline=color, radius=12, width=2)
         for index, line in enumerate(lines):
             c.text((left + 16, y + 10 + index * 28), line, self.small, color)
-        self.target((left, y, RIGHT, y + height), "BACKSPACE" if banners else "NOTICE")
+        self.target((left, y, RIGHT, y + height), "NOTICE")
 
     def translate(self, keys, app):
         for key in keys:
@@ -532,4 +544,26 @@ class TypixUI(LiteUI):
         c.text((70, 100), "Quartermaster Typix", font("display", 38), GOLD)
         for index, line in enumerate(c.wrap(text, 880, self.title)):
             c.text((70, 220 + index * 40), line, self.title, TEXT)
+        return c.image
+
+    def saving(self, text):
+        """Indeterminate save status; only the SDL rim moves, never the spyglass."""
+        c = Canvas((WIDTH, HEIGHT))
+        c.text((WIDTH // 2, 108), "Q U A R T E R M A S T E R", self.monob, GOLD, anchor="mm")
+        c.rect((192, 162, 832, 626), fill=SURFACE, outline=LINE, radius=22)
+        c.text((WIDTH // 2, 201), "RECORDING ARCHIVE", self.mono, MUTED, anchor="mm")
+        size = 2 * compass.HALF + 1
+        cx, cy = compass.CENTER
+        dial = compass.masthead(c).crop((cx - compass.HALF, cy - compass.HALF,
+                                        cx + compass.HALF + 1, cy + compass.HALF + 1)).convert("RGBA")
+        mask = Image.new("L", dial.size)
+        ImageDraw.Draw(mask).ellipse((0, 0, size - 1, size - 1), fill=255)
+        dial.putalpha(mask)
+        x, y = WIDTH // 2 - compass.HALF, 242
+        c.paste(dial, (x, y))
+        c.text((WIDTH // 2, 475), text, self.title, TEXT, width=580, anchor="mm")
+        c.text((WIDTH // 2, 522), "Writing logs and releasing radios", self.small, MUTED, anchor="mm")
+        c.line((368, 562, 656, 562), fill=LINE)
+        c.text((WIDTH // 2, 591), "Keep the device powered on", self.tiny, MUTED, anchor="mm")
+        c.image.info["idle_dial"] = (x, y, c.hue(GOLD))
         return c.image

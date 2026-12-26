@@ -95,9 +95,12 @@ def test_audio_preserves_unity_gain_and_retry_policy(monkeypatch):
     assert audio.route(player) is None
 
 
-def test_sdl_delivers_function_keys_touch_and_clean_shutdown():
+def test_sdl_delivers_function_keys_touch_and_clean_shutdown(monkeypatch):
     import time
+    import threading
     import pygame
+    from PIL import Image
+    from qtypix.alert_view import Pulse
     from qtypix.display import SdlDisplay
     display = SdlDisplay(window=True)
     try:
@@ -114,6 +117,27 @@ def test_sdl_delivers_function_keys_touch_and_clean_shutdown():
         assert any(event[0] == "key" and event[1] == "F13" for event in events)
         point = next(event for event in events if event[0] == "up")
         assert point[1:3] == pytest.approx((512, 384))
+        # Exercise actual SDL frame delivery, not just the pure animation helper.
+        paints = []
+        original = Pulse.draw
+
+        def painted(pulse, pose):
+            paints.append((threading.current_thread(), pose))
+            return original(pulse, pose)
+        monkeypatch.setattr(Pulse, "draw", painted)
+        frame = Image.new("RGB", (1024, 768))
+        frame.info["alert_pulse"] = Pulse(234, 636, (235, 90, 80), (40, 16, 19), time.monotonic())
+        display.show(frame)
+        deadline = time.monotonic() + 2
+        while len(paints) < 2 and time.monotonic() < deadline:
+            time.sleep(0.01)
+        assert len({pose for _, pose in paints}) >= 2
+        assert all(thread is display._thread for thread, _ in paints)
+        display.show(Image.new("RGB", (1024, 768), (10, 10, 10)))
+        time.sleep(0.1)
+        count = len(paints)
+        time.sleep(0.3)
+        assert len(paints) == count and display._thread.is_alive()
     finally:
         display.close()
     assert not display._thread.is_alive()

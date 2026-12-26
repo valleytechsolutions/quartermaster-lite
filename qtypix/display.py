@@ -133,7 +133,8 @@ class SdlDisplay:
         data = (picture if picture.mode == "RGB" else picture.convert("RGB")).tobytes()
         # Keep display metadata together with its pixels across focus changes.
         packet = (data, picture.info.get("idle_dial"), picture.info.get("idle_symbols", ()),
-                  picture.info.get("control_regions", ()), picture.info.get("control_view"))
+                  picture.info.get("control_regions", ()), picture.info.get("control_view"),
+                  picture.info.get("alert_pulse"))
         with self._lock:
             if packet == self._shown:
                 return  # The same picture as on the screen: nothing to send.
@@ -187,6 +188,7 @@ class SdlDisplay:
         pad = not self.direct
         focused = True
         dial, symbols, poses = None, (), []
+        pulse, pulse_pose = None, None
         feedback, outline, frame = Feedback(), None, None
         start = clock()
         next_tick = start
@@ -296,7 +298,8 @@ class SdlDisplay:
                         packet, self._frame = self._frame, None
                     if packet is None:
                         continue
-                    data, dial, symbols, regions, view = packet
+                    data, dial, symbols, regions, view, pulse = packet
+                    pulse_pose = None
                     feedback.targets(regions, view)
                     outline = None
                     frame = pygame.image.frombuffer(data, (self.width, self.height), "RGB")
@@ -312,17 +315,17 @@ class SdlDisplay:
                         frame.blit(scaled, (int(x), int(y)))
                     poses = [0] * len(symbols)
                     screen.blit(frame, (0, 0))
-                # Only the idle Home view opts in. Group the rim and changed symbols
+                def paint(tile, area):
+                    target = pygame.Rect(physical_rect(area, surface_size, (self.width, self.height)))
+                    bitmap = pygame.image.frombuffer(tile.tobytes(), tile.size, "RGB")
+                    if target.size != tile.size:
+                        bitmap = pygame.transform.smoothscale(bitmap, target.size)
+                    return screen.blit(bitmap, target)
+                # Idle Home and the save notice opt in. Group rim and symbol updates
                 # in one presentation, without invoking the application or moving targets.
                 if dial and focused and (full or clock() >= next_tick):
                     elapsed = clock() - start
                     patch = compass.glint(base, ink, elapsed)
-                    def paint(tile, area):
-                        target = pygame.Rect(physical_rect(area, surface_size, (self.width, self.height)))
-                        bitmap = pygame.image.frombuffer(tile.tobytes(), tile.size, "RGB")
-                        if target.size != tile.size:
-                            bitmap = pygame.transform.smoothscale(bitmap, target.size)
-                        return screen.blit(bitmap, target)
                     dirty.append(paint(patch, rect))
                     for index, symbol in enumerate(symbols):
                         pose = symbol.pose(elapsed)
@@ -334,6 +337,13 @@ class SdlDisplay:
                     # Missed frames are skipped, never queued up after suspension.
                     step = int(elapsed / compass.FRAME_INTERVAL) + 1
                     next_tick = start + step * compass.FRAME_INTERVAL
+                # A new alert breathes for three seconds, then becomes static.
+                # Its cached 64 px badge never invokes collection or repaints a page.
+                if pulse is not None and focused:
+                    pose = pulse.pose(clock())
+                    if pose != pulse_pose:
+                        dirty.append(paint(pulse.draw(pose), (pulse.x, pulse.y, 64, 64)))
+                        pulse_pose = pose
                 # Hover stays in SDL: it neither navigates nor wakes the app's
                 # collection loop. Restore only the old outline's perimeter so
                 # the cached animated symbols inside a tile are undisturbed.
