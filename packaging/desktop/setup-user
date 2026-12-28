@@ -1,0 +1,15 @@
+#!/bin/sh
+set -eu
+if [ "$(id -u)" != 0 ]; then
+    echo 'Run: sudo quartermaster-lite-setup-user "$USER"' >&2
+    exit 1
+fi
+person=${1:-${SUDO_USER:-}}
+case "$person" in ''|root|*[!a-zA-Z0-9_.-]*) echo 'Specify your normal desktop username.' >&2; exit 1;; esac
+test "$(id -u "$person")" -ge 1000 || { echo 'Choose a normal desktop account.' >&2; exit 1; }
+groups=quartermaster-radio
+for group in dialout plugdev bluetooth netdev; do
+    getent group "$group" >/dev/null && groups="$groups,$group"
+done
+usermod -aG "$groups" "$person"
+echo 'Radio and USB permissions added. Log out of the desktop and log back in before opening Lite.'

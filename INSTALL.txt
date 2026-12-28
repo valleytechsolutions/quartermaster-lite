@@ -1,45 +1,117 @@
-QUARTERMASTER LITE 0.1.1   |   DESKTOP PREVIEW 2
+QUARTERMASTER LITE 0.1.5 | EXPERIMENTAL DESKTOP PREVIEW
 
-HackberryPi CM5 and ClockworkPi uConsole CM4
-Use your existing 64-bit Raspberry Pi OS or Debian Bookworm/Trixie desktop.
-Do not flash the HackberryPi image on the uConsole.
-The uConsole uses a square 720 x 720 app window. Auto-hide the desktop panel
-if it covers the lower edge.
+For a working HackberryPi CM5 or uConsole desktop with Python 3.11 or newer.
+Debian 12/13, Raspberry Pi OS Bookworm/Trixie and Kali Rolling are the intended
+package targets. The OS must already support your panel, keyboard and radios.
+The package does not supply a board kernel, display overlay or Wi-Fi driver.
+Physical reception and speaker acceptance require checks on the actual hardware.
 
-1. Extract the entire ZIP. Open a terminal inside the folder containing
-   install-desktop.py. Close any existing Quartermaster windows first.
-2. Install the dependencies if you don't already have them.
+INSTALL
+1. Save any active drive and quit Lite. Back up ~/.local/state/quartermaster-lite.
+2. Download the .deb and SHA256SUMS.txt from the SAME release or CI artifact.
+   In that directory, run:
 
+   sha256sum -c SHA256SUMS.txt
    sudo apt update
-   sudo apt install python3 python3-pil python3-pygame python3-numpy python3-serial python3-dbus xdg-user-dirs
+   sudo apt install ./quartermaster-lite-desktop_0.1.5_all.deb
+   sudo quartermaster-lite-setup-user "$USER"
 
-3. Run ONE command as your normal user.
+3. Log out of the desktop, then log back in so the new radio permissions apply.
+4. Open Quartermaster Lite from the application menu. It opens a resizable square
+   window fitted to the desktop. The menu shortcut also offers Fullscreen.
+   From a terminal:
 
-   HackberryPi CM5
+   quartermaster-lite-desktop --window
+   quartermaster-lite-desktop
+
+5. For a desktop icon, or when upgrading the old desktop ZIP, run:
+
    python3 install-desktop.py hackberry
 
-   ClockworkPi uConsole CM4
-   python3 install-desktop.py uconsole
+   Use uconsole instead of hackberry for a windowed desktop icon. Review the
+   shortcut and choose Allow Launching if requested. Older Lite user shortcuts
+   made by this installer are redirected to the packaged app; the legacy menu
+   ID is hidden to avoid launching two different versions.
 
-4. Open Quartermaster Lite from the desktop icon or application menu.
-   A desktop may ask you to allow launching the new shortcut. On desktops
-   with icons hidden, use the application menu. No autostart entry is added.
-   Terminal and Chromium shortcuts are exclusive to the dedicated image.
+Q20, POINTER AND TOUCH
+Set the keyboard switch to the internal Pi position. No keyboard pairing is
+needed. Caps Lock OFF is pointer mode; ON makes the trackpad a scroll wheel.
+Hold Ctrl for finer pointer movement; Alt increases speed. These are keyboard
+firmware functions. Custom Vial mappings may differ.
+Click/tap a control to activate it. Swipe lists or drag the scrollbar. Back is
+at top left; Esc/right-click also go back. The header ... opens Actions.
+Keyboard arrows retain directional navigation. Tab/Shift+Tab focus visible
+controls; Enter activates the outlined control. Touch does not need a Tab key.
+In text fields: arrows/Home/End move the cursor, Shift selects, Ctrl+A selects
+all, Backspace erases left and Delete erases right. Click to place the cursor.
+Symbols, Save/Join and Cancel are direct buttons. Clipboard copy/paste and IME
+composition are not yet implemented in the custom text field.
+Settings > Keyboard & touch (or F1) opens the built-in guide.
 
-On the Q20, set the left keyboard switch to the internal Pi position.
-No Bluetooth pairing is required. Leave Caps Lock off for pointer movement.
-Tap any Home tile directly. Back is at the top left, or use Esc or swipe
-right. The keyboard types normally in text fields. Use the arrow keys for
-directions. A desktop running the Raspberry Pi on-screen keyboard can turn
-it off under Preferences > Control Centre > Display.
+AUDIO
+Settings > Speakers & audio can pair the Hackberry internal Bluetooth speaker
+(XWF-M18-M28-M38), choose its output and preview a tone. Stop collection before
+pairing. Pair only your own speaker. The keyboard itself is USB, not Bluetooth.
+Choose the output in your desktop sound settings too. The package uses your
+existing audio session; it does not replace PulseAudio/PipeWire, unmute or raise
+system volume automatically. Alert volume and Output volume both affect loudness.
+For PipeWire, Bluetooth playback needs libspa-0.2-bluetooth and ALSA routing needs
+pipewire-alsa. For PulseAudio, use its Bluetooth module and libasound2-plugins.
+Use packages matching your OS/audio server, then log out/back in. Do not mix
+Raspberry Pi repositories into Debian or Kali.
 
-The installer keeps the program under the user data directory (normally
-~/.local/share/quartermaster-lite) and uses ~/.local/state/quartermaster-lite
-for settings and data. It leaves the Preview 1 profile and your other apps
-alone. Updating via this installer keeps the same Preview 2 data.
-To uninstall, close Lite, remove the Quartermaster Lite shortcuts from
-Desktop and ~/.local/share/applications, and remove its program directory.
-Keep the state folder until you have backed up all files you need.
+RADIOS AND DATA
+The app runs as your normal user. A restricted Lite helper performs the existing
+privileged radio operations. USB serial access uses dialout; supported USB LoRa
+and SDR devices use plugdev/OS udev rules. Reconnect USB devices after installing.
+Check Hardware for actual adapters/bands. 6 GHz needs a compatible adapter,
+driver and legal country. Choose your actual country in Settings. Do not run
+another collector on the same radio concurrently. A second Lite instance using
+the same profile is blocked.
+Logging still starts after a valid GPS fix. Saved categories, sounds, volume,
+radio choices, pacing and logs are retained. Fresh Lite profiles enable all
+supported notification categories. Unknown battery readings are hidden; valid
+readings retain the 5% save/stop behavior. On a normal desktop, use its terminal
+and browser. Image-only Terminal/Chromium shortcuts are not added.
 
-This is a preview. Board-specific hardware and audio still require testing.
-Both the interface and bundled Quartermaster core include their licenses.
+HACKRF AIRCRAFT (EXPERIMENTAL)
+Settings > Aircraft receiver can select HackRF / PortaPack HRF for receive-only
+1090 MHz ADS-B. Auto keeps the existing RTL-SDR/system-feed behavior. Install
+compatible hackrf_transfer and FlightAware dump1090-fa tools separately, use the
+distribution's HackRF USB permissions, and select HRF mode on a PortaPack. Choose
+the receiver's USB serial if several are connected. Stop the viewer and wardrive
+before changing receiver settings. See the setup guide and its acceptance checks:
+https://github.com/valleytechsolutions/quartermaster-lite/blob/v0.1.5-hackrf-preview.1/docs/hackrf.md
+This desktop preview supplies no OS image. Actual HackberryPi/uConsole reception,
+USB power, sustained CPU load and sensitivity still need physical acceptance.
+
+UPDATES AND REMOVAL
+Close Lite and install the newer .deb with apt. The package refuses upgrades
+while Lite is running. Its helper does not overwrite standalone Quartermaster.
+Settings and data remain in:
+
+   ${XDG_STATE_HOME:-$HOME/.local/state}/quartermaster-lite
+
+Do not change XDG_STATE_HOME unless deliberately moving your profile. The default
+matches Preview 2's desktop installer. Old manually installed system versions
+using ~/.config/quartermaster require a backup; cross-profile migration is not
+automatic. To remove the package:
+
+   sudo apt remove quartermaster-lite-desktop
+
+Saved data is retained. Remove optional user desktop shortcuts separately.
+The installer adds no autostart, changes no login/boot settings, and does not
+disable the on-screen keyboard globally or alter kernel/driver packages.
+Do not install this package over the dedicated Hackberry appliance image.
+Do not flash a Hackberry SD image onto a uConsole.
+
+SOURCE BUILD
+Clone with --recurse-submodules. On Linux, run:
+
+   python3 tools/build_desktop.py
+
+The .deb in build/ includes Lite, its pinned core, assets and both licenses.
+The source ZIP alone is not a substitute for the runtime .deb.
+
+Project: https://github.com/valleytechsolutions/quartermaster-lite
+Q20 reference: https://github.com/ZitaoTech/HackberryPiCM5/blob/main/Keyboard/README.md
