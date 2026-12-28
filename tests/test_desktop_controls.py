@@ -177,12 +177,22 @@ def test_native_frames_keep_pixels_and_banner_bookkeeping(panel, monkeypatch, tm
     assert panel._banners_gone == 50
 
 
-def test_debian_payload_preserves_core_helper_and_sandbox(tmp_path):
+def test_debian_payload_preserves_core_helper_and_sandbox(tmp_path, monkeypatch):
     root = Path(__file__).resolve().parents[1]
     spec = importlib.util.spec_from_file_location("build_desktop", root / "tools/build_desktop.py")
     builder = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(builder)
+    # Simulate permissive source directory modes on a Windows checkout without
+    # changing the checkout itself. copytree otherwise preserves those modes.
+    original = builder.shutil.copytree
+    def permissive_copy(*args, **kwargs):
+        result = original(*args, **kwargs)
+        Path(result).chmod(0o777)
+        return result
+    monkeypatch.setattr(builder.shutil, "copytree", permissive_copy)
     builder.stage(tmp_path)
+    assert tmp_path.stat().st_mode & 0o777 == 0o755
+    assert all(path.stat().st_mode & 0o777 == 0o755 for path in tmp_path.rglob('*') if path.is_dir())
     helper = tmp_path / "usr/lib/quartermaster-lite-desktop/radiod.py"
     assert helper.read_bytes() == (root / "vendor/Quartermaster/packaging/radiod.py").read_bytes()
     service = (tmp_path / "usr/lib/systemd/system/quartermaster-lite-radio.service").read_text()
