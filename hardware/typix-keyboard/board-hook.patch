@@ -1,0 +1,18 @@
+--- a/keebdeck_6r11c.c
++++ b/keebdeck_6r11c.c
+@@ -13,6 +13,7 @@
+ #include "hal.h"
+ #include "quantum.h"
+ #include "i2c_slave_kbd.h"
++#include "shortcut_router.h"
+
+ void board_init(void) {
+     // Remap PA11->PA9 and PA12->PA10 for USB
+@@ -28,6 +29,7 @@
+ // to the ESP32-S3 over the I2C slave FIFO, independent of what goes to the
+ // USB host.
+ bool process_record_kb(uint16_t keycode, keyrecord_t *record) {
++    if (!typix_route_key(record)) return false;
+     kbd_i2c_push_event(record->event.key.row, record->event.key.col, record->event.pressed);
+     return process_record_user(keycode, record);
+ }

@@ -1,0 +1,14 @@
+#!/bin/sh
+set -eu
+case "$1" in
+    install|upgrade)
+        if [ -f /etc/quartermaster-typix/appliance ]; then
+            echo 'This image manages Typix separately. Use its documented image update.' >&2
+            exit 1
+        fi
+        if pgrep -f 'python3.*-m qtypix' >/dev/null; then
+            echo 'Save any drive and close Quartermaster Typix before installing or upgrading.' >&2
+            exit 1
+        fi
+        ;;
+esac
