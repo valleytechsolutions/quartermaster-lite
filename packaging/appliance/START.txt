@@ -1,7 +1,7 @@
 QUARTERMASTER LITE  |  HACKBERRYPI CM5  |  Q20 CLASSIC
 
 Use a CM5 Lite without eMMC and a spare microSD card.
-Use the left keyboard switch to route the Q20 to the Pi. No Bluetooth pairing.
+Use the left keyboard switch to route the Q20 keyboard to the Pi.
 Caps Lock off moves the pointer. Caps Lock on scrolls. Click to select.
 This image boots into Lite. No first-boot desktop wizard or virtual keyboard.
 Tap a tile to open it. Tap Back at top left to return.
@@ -11,7 +11,19 @@ Alt+Tab switches windows. Quit restarts the dedicated session.
 
 The physical console account is pi. Its initial local password is pi.
 Change it immediately in Terminal with passwd. Keep this card physically secure.
-Set the Wi-Fi country in sudo raspi-config. Use nmtui to join your own network.
+Choose your real country on first launch. Settings > Home Wi-Fi joins a network
+and shows its IP. No Tab is needed. Click or tap rows and confirmation buttons.
+The upper-right three-dot menu contains secondary actions.
+
+The INTERNAL SPEAKER uses Bluetooth; the keyboard does not.
+In Settings > Speakers & audio, Search speakers, select XWF-M18-M28-M38,
+and confirm Pair & connect. Tap Preview. Set Output volume and Alert volume;
+use Mute / unmute if the output is muted. Pairing waits until collection stops.
+Saved pairing is local to this device. New installs enable all notification
+categories. Saved choices are retained; Alert me about has Enable all.
+
+An unreadable battery gauge is hidden. Use the device's battery LEDs.
+The 5% automatic save requires a valid reading; save manually if none exists.
 To shut down cleanly after saving your work, run sudo systemctl poweroff.
 
 SSH is key-only. To connect at first boot, plug in Ethernet and copy one OpenSSH

@@ -24,6 +24,23 @@ FBIOGET_VSCREENINFO = 0x4600
 FBIOGET_FSCREENINFO = 0x4602
 
 
+def viewport(size):
+    side = min(size)
+    return ((size[0] - side) // 2, (size[1] - side) // 2, side)
+
+
+def physical_rect(rect, size, logical=SIZE):
+    x, y, side = viewport(size)
+    scale = side / logical
+    return (x + round(rect[0] * scale), y + round(rect[1] * scale),
+            max(1, round(rect[2] * scale)), max(1, round(rect[3] * scale)))
+
+
+def logical_position(position, size, logical=SIZE):
+    x, y, side = viewport(size)
+    return ((position[0] - x) * logical / max(1, side), (position[1] - y) * logical / max(1, side))
+
+
 def fit(img, size=(SIZE, SIZE), fill=(0, 0, 0)):
     """The picture as large as it fits, centered, with the sides kept in proportion."""
     if img.size == size:
@@ -48,12 +65,25 @@ class Pointer:
 
     def __init__(self):
         self.events = deque(maxlen=256)
+        self.lock = threading.Lock()
         self.fd, self._wake = os.pipe()
         os.set_blocking(self.fd, False)
         os.set_blocking(self._wake, False)
 
     def put(self, kind, x, y, at):
-        self.events.append((kind, x, y, at))
+        with self.lock:
+            # Thousands of pointer samples must not evict a press or its release.
+            if (kind in ("move", "mouse_move") and len(self.events) >= 2
+                    and self.events[-1][0] == self.events[-2][0] == kind
+                    and all(min(a, b) <= mid <= max(a, b)
+                            for a, mid, b in zip(self.events[-2][1:3], self.events[-1][1:3], (x, y)))):
+                self.events[-1] = (kind, x, y, at)
+            else:
+                if len(self.events) == self.events.maxlen:
+                    # Overload is explicit cancellation, never a release paired with an old press.
+                    self.events.clear()
+                    self.events.append(("focus", 0, 0, at))
+                self.events.append((kind, x, y, at))
         try:
             os.write(self._wake, b"!")
         except OSError:
@@ -65,9 +95,9 @@ class Pointer:
                 pass
         except OSError:
             pass
-        out = []
-        while self.events:
-            out.append(self.events.popleft())
+        with self.lock:
+            out = list(self.events)
+            self.events.clear()
         return out
 
     def close(self):
@@ -123,6 +153,7 @@ class SdlDisplay:
         video = None
         try:
             os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
+            os.environ.setdefault("SDL_VIDEO_X11_WMCLASS", "quartermaster-lite")
             import pygame
             from qmlite import compass
             if self._stop.is_set():
@@ -133,8 +164,13 @@ class SdlDisplay:
                 video.quit()
                 return
             # A borderless surface lets the compositor put a terminal or browser above Lite.
-            flags = 0 if self.window else (pygame.NOFRAME if self.panel else pygame.FULLSCREEN)
-            screen = pygame.display.set_mode((self.width, self.height), flags)
+            flags = pygame.RESIZABLE if self.window else (pygame.NOFRAME if self.panel else pygame.FULLSCREEN)
+            size = (self.width, self.height)
+            if self.window:
+                desktop = pygame.display.get_desktop_sizes()[0]
+                side = max(320, min(self.width, desktop[0] - 80, desktop[1] - 100))
+                size = (side, side)
+            screen = pygame.display.set_mode(size, flags)
             if self._stop.is_set():
                 video.quit()
                 return
@@ -151,7 +187,7 @@ class SdlDisplay:
         self._ready.set()
         clock = __import__("time").monotonic
         surface_size = screen.get_size()
-        sx, sy = self.width / surface_size[0], self.height / surface_size[1]
+        self.surface_size = surface_size
         down = False
         # Low-level relative input mode only. On the handheld and desktop the cursor stays visible.
         # When using relative input, the mouse, which there is the
@@ -174,6 +210,15 @@ class SdlDisplay:
         try:
             while not self._stop.is_set():
                 self._new.wait(0.01)
+                if screen.get_size() != surface_size:
+                    surface_size = self.surface_size = screen.get_size()
+                    down = False
+                    self._finger = None
+                    self.pointer.put("focus", 0, 0, clock())
+                    with self._lock:
+                        if self._frame is None:
+                            self._frame = self._shown
+                    self._new.set()
                 for event in pygame.event.get():
                     if event.type in (pygame.WINDOWFOCUSLOST, pygame.WINDOWFOCUSGAINED):
                         if focused == (event.type == pygame.WINDOWFOCUSGAINED):
@@ -201,12 +246,18 @@ class SdlDisplay:
                         name = {"RETURN": "ENTER", "ESCAPE": "ESC", "[ENTER]": "ENTER",
                                 "KPENTER": "ENTER", "KEYPADENTER": "ENTER"}.get(name, name)
                         char = getattr(event, "unicode", "")
-                        if getattr(event, "mod", 0) & (pygame.KMOD_CTRL | pygame.KMOD_ALT | pygame.KMOD_GUI) and not (
-                                getattr(event, "mod", 0) & pygame.KMOD_MODE):
-                            continue
+                        modifiers = getattr(event, "mod", 0)
+                        if modifiers & (pygame.KMOD_CTRL | pygame.KMOD_ALT | pygame.KMOD_GUI) and not modifiers & pygame.KMOD_MODE:
+                            if modifiers & pygame.KMOD_CTRL and not modifiers & (pygame.KMOD_ALT | pygame.KMOD_GUI) and name == "A":
+                                self.pointer.put("key", "CTRL+A", "", clock())
+                            continue  # Keep desktop shortcuts with the desktop.
+                        if modifiers & pygame.KMOD_SHIFT and name in ("LEFT", "RIGHT", "HOME", "END", "TAB"):
+                            name = "SHIFT+" + name
                         if name in ("UP", "DOWN", "LEFT", "RIGHT", "ESC", "ENTER", "TAB", "HOME", "END",
-                                    "BACKSPACE", "DELETE", "PAGEUP", "PAGEDOWN", "SPACE") or char.isprintable() and char:
-                            self.pointer.put("key", name, char if char.isprintable() else "", clock())
+                                    "BACKSPACE", "DELETE", "PAGEUP", "PAGEDOWN", "SPACE", "F1", "MENU",
+                                    "SHIFT+LEFT", "SHIFT+RIGHT", "SHIFT+HOME", "SHIFT+END", "SHIFT+TAB") or char.isprintable() and char:
+                            self.pointer.put("repeat" if getattr(event, "repeat", False) else "key", name,
+                                             char if char.isprintable() else "", clock())
                         continue
                     if pad:
                         self._pad_event(pygame, event, clock)
@@ -222,14 +273,14 @@ class SdlDisplay:
                         self.pointer.put("key", "ESC", "", clock())
                     elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
                         down = True
-                        self.pointer.put("down", event.pos[0] * sx, event.pos[1] * sy, clock())
+                        self.pointer.put("mouse_down", *logical_position(event.pos, surface_size, self.width), clock())
                     elif event.type == pygame.MOUSEMOTION and down:
-                        self.pointer.put("move", event.pos[0] * sx, event.pos[1] * sy, clock())
+                        self.pointer.put("mouse_move", *logical_position(event.pos, surface_size, self.width), clock())
                     elif event.type == pygame.MOUSEBUTTONUP and event.button == 1 and down:
                         down = False
-                        self.pointer.put("up", event.pos[0] * sx, event.pos[1] * sy, clock())
+                        self.pointer.put("mouse_up", *logical_position(event.pos, surface_size, self.width), clock())
                     elif event.type == pygame.MOUSEWHEEL:
-                        self.pointer.put("nav", getattr(event, "x", 0) * NAV_WHEEL, -event.y * NAV_WHEEL, clock())
+                        self.pointer.put("wheel", getattr(event, "x", 0), event.y, clock())
                 full = self._new.is_set()
                 if full:
                     self._new.clear()
@@ -239,29 +290,36 @@ class SdlDisplay:
                         continue
                     data, dial, symbols = packet
                     frame = pygame.image.frombuffer(data, (self.width, self.height), "RGB")
-                    if surface_size != (self.width, self.height):
-                        frame = pygame.transform.smoothscale(frame, surface_size)
-                        dial, symbols = None, ()
-                    poses = [0] * len(symbols)
-                    screen.blit(frame, (0, 0))
                     if dial:
                         x, y, ink = dial
                         rect = pygame.Rect(x, y, 2 * compass.HALF + 1, 2 * compass.HALF + 1)
                         base = Image.frombytes("RGB", rect.size, pygame.image.tostring(frame.subsurface(rect), "RGB"))
+                    if surface_size != (self.width, self.height):
+                        x, y, side = viewport(surface_size)
+                        scaled = pygame.transform.smoothscale(frame, (int(side), int(side)))
+                        frame = pygame.Surface(surface_size)
+                        frame.fill((0, 0, 0))
+                        frame.blit(scaled, (int(x), int(y)))
+                    poses = [0] * len(symbols)
+                    screen.blit(frame, (0, 0))
                 # Only the idle Home view opts in. Group the rim and changed symbols
                 # in one presentation, without invoking the application or moving targets.
                 if dial and focused and (full or clock() >= next_tick):
                     elapsed = clock() - start
                     patch = compass.glint(base, ink, elapsed)
-                    screen.blit(pygame.image.frombuffer(patch.tobytes(), rect.size, "RGB"), rect)
-                    dirty = [rect]
+                    def paint(tile, area):
+                        target = pygame.Rect(physical_rect(area, surface_size, self.width))
+                        bitmap = pygame.image.frombuffer(tile.tobytes(), tile.size, "RGB")
+                        if target.size != tile.size:
+                            bitmap = pygame.transform.smoothscale(bitmap, target.size)
+                        return screen.blit(bitmap, target)
+                    dirty = [paint(patch, rect)]
                     for index, symbol in enumerate(symbols):
                         pose = symbol.pose(elapsed)
                         if poses[index] == pose:
                             continue
                         tile = symbol.draw(pose)
-                        bitmap = pygame.image.frombuffer(tile.tobytes(), tile.size, "RGB")
-                        dirty.append(screen.blit(bitmap, (symbol.x, symbol.y)))
+                        dirty.append(paint(tile, (symbol.x, symbol.y, *tile.size)))
                         poses[index] = pose
                     # Missed frames are skipped, never queued up after suspension.
                     step = int(elapsed / compass.FRAME_INTERVAL) + 1
@@ -288,7 +346,9 @@ class SdlDisplay:
                 what = "up"
             else:
                 what = "move"
-            self.pointer.put(what, event.x * self.width, event.y * self.height, clock())
+            size = getattr(self, "surface_size", (self.width, self.height))
+            point = logical_position((event.x * size[0], event.y * size[1]), size, self.width)
+            self.pointer.put(what, *point, clock())
         elif getattr(event, "touch", False):
             return
         elif kind == pygame.MOUSEBUTTONDOWN and event.button == 1:
@@ -298,7 +358,7 @@ class SdlDisplay:
         elif kind == pygame.MOUSEMOTION:
             self.pointer.put("nav", event.rel[0], event.rel[1], clock())
         elif kind == pygame.MOUSEWHEEL:
-            self.pointer.put("nav", getattr(event, "x", 0) * NAV_WHEEL, -event.y * NAV_WHEEL, clock())
+            self.pointer.put("wheel", getattr(event, "x", 0), event.y, clock())
 
     def close(self):
         self._stop.set()

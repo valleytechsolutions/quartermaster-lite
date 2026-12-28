@@ -41,7 +41,7 @@ def test_sdl_display_opens_and_reads_clicks():
         while len(events) < 2 and time.monotonic() < deadline:
             events += screen.pointer.take()
             time.sleep(0.02)
-        assert [e[0] for e in events] == ["down", "up"]
+        assert [e[0] for e in events] == ["mouse_down", "mouse_up"]
     finally:
         screen.close()
 
@@ -72,7 +72,7 @@ def test_drag_scrolls_a_row_at_a_time_and_swipe_goes_back():
 def test_long_press_opens_actions():
     g = touch.Gestures(lambda: [((0, 0, 720, 720), "ENTER")])
     g.feed("down", 100, 100, 0.0)
-    assert [k.name for k in g.held(touch.LONG_PRESS + 0.01)] == ["TAB"]
+    assert [k.name for k in g.held(touch.LONG_PRESS + 0.01)] == ["CONTEXT"]
     assert g.feed("up", 100, 100, 1.0) == []
 
 

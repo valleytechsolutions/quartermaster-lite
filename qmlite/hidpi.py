@@ -231,6 +231,13 @@ def stretch(height=TALL_H, rows=ROW_HEIGHTS):
     defaults = list(base.ListMixin.scrollbar.__defaults__)
     defaults[-1] = new_bottom - 2
     base.ListMixin.scrollbar.__defaults__ = tuple(defaults)
+    plain_scrollbar = base.ListMixin.scrollbar
+
+    def scrollbar(screen, canvas, count, visible, x=gfx.W - 4, y0=base.TOP, y1=new_bottom - 2):
+        plain_scrollbar(screen, canvas, count, visible, x, y0, y1)
+        canvas.image.info["list_scroll"] = (screen, count, visible, x, y0, y1)
+
+    base.ListMixin.scrollbar = scrollbar
     added = {}
     for module in modules:
         for _, cls in inspect.getmembers(module, inspect.isclass):

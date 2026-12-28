@@ -1,0 +1,21 @@
+#!/bin/sh
+set -eu
+if [ "$1" = configure ]; then
+    # -B prevents new bytecode but still reads a matching cache left by an older
+    # package. Reproducible builds can retain both source size and timestamp.
+    py3clean -p quartermaster-lite-desktop
+    # dpkg retains existing directory modes. Keep installed code read-only to
+    # desktop accounts, including after an older Windows-built package.
+    test ! -L /usr/lib/quartermaster-lite-desktop
+    find /usr/lib/quartermaster-lite-desktop -type d -exec chown root:root {} + -exec chmod 0755 {} +
+    for group in quartermaster-radio quartermaster-usbreset; do
+        getent group "$group" >/dev/null || addgroup --system "$group"
+    done
+    if [ -d /run/systemd/system ]; then
+        systemctl daemon-reload
+        systemctl enable --now quartermaster-lite-radio.socket
+        systemctl try-restart quartermaster-lite-radio.service
+    fi
+    if command -v udevadm >/dev/null; then udevadm control --reload-rules || true; fi
+    echo 'Next: sudo quartermaster-lite-setup-user "$USER", then log out and back in.'
+fi

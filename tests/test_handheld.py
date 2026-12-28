@@ -40,7 +40,7 @@ def tap(app, x, y):
 def test_direct_tiles_back_and_dialog(panel):
     app = panel
     assert app.compose().size == (720, 720)
-    assert {name for _, name in app.lite.targets} == set("WRLAHSTN")
+    assert {name for _, name in app.lite.targets if not name.startswith("ACTION_")} == set("WRLAHSTN")
     tap(app, 250, 616)
     assert isinstance(app.screen, appliance.HandheldSettings)
     tap(app, 40, 30)
@@ -58,8 +58,8 @@ def test_settings_rows_do_not_start_the_wrong_program(panel, monkeypatch):
     seen = []
     monkeypatch.setattr(panel.utilities, "launch", lambda name, app: seen.append(name))
     panel.open("Settings")
-    tap(panel, 440, 148)
-    tap(panel, 266, 120)
+    tap(panel, 440, 206)
+    tap(panel, 266, 154)
     assert seen == ["cm5_browser", "cm5_terminal"]
     panel.screen.handle(Key("ENTER", repeat=True), panel)
     tap(panel, 36, 24)
@@ -114,14 +114,18 @@ def test_unmarked_touch_click_goes_back_not_enter_and_motion_does_not_skip():
         reader = touch.open_input(device, touch.Gestures(lambda: [((0, 0, 121, 63), "ESC")]))
         def post(kind, **kwargs):
             pygame.event.post(pygame.event.Event(kind, **kwargs))
+        # Fullscreen SDL can be wider than the square canvas. Target the rendered Back control.
+        width, height = pygame.display.get_surface().get_size()
+        left, top, side = display.viewport((width, height))
+        point = (left + 35 * side / 720, top + 20 * side / 720)
         for _ in range(5):
             post(pygame.MOUSEMOTION, pos=(35, 20), rel=(120, 70), buttons=(0, 0, 0))
-        post(pygame.MOUSEBUTTONDOWN, button=1, pos=(35, 20))
-        post(pygame.MOUSEBUTTONUP, button=1, pos=(36, 20))
-        post(pygame.FINGERDOWN, finger_id=1, x=.06, y=.03)
+        post(pygame.MOUSEBUTTONDOWN, button=1, pos=point)
+        post(pygame.MOUSEBUTTONUP, button=1, pos=point)
+        post(pygame.FINGERDOWN, finger_id=1, x=point[0] / width, y=point[1] / height)
         post(pygame.MOUSEBUTTONDOWN, button=1, pos=(35, 20), touch=True)
         post(pygame.MOUSEBUTTONUP, button=1, pos=(36, 20), touch=True)
-        post(pygame.FINGERUP, finger_id=1, x=.06, y=.03)
+        post(pygame.FINGERUP, finger_id=1, x=point[0] / width, y=point[1] / height)
         post(pygame.WINDOWFOCUSLOST)
         post(pygame.KEYDOWN, key=pygame.K_RETURN, unicode="\r")
         post(pygame.WINDOWFOCUSGAINED)
@@ -251,8 +255,9 @@ def test_partial_dial_updates_stop_on_focus_loss_or_screen_change(panel, monkeyp
         frame = panel.compose()
         device.show(frame)
         wait_for(lambda: len(partial) >= 2)
-        assert {batch[0] for batch in partial} == {(473, 83, 191, 191)}
-        areas = {(s.x, s.y, 124, 72) for s in frame.info["idle_symbols"]}
+        size = pygame.display.get_surface().get_size()
+        assert {batch[0] for batch in partial} == {display.physical_rect((473, 83, 191, 191), size)}
+        areas = {display.physical_rect((s.x, s.y, 124, 72), size) for s in frame.info["idle_symbols"]}
         assert len(areas) == 8
         assert all(rect in areas for batch in partial for rect in batch[1:])
         assert any(len(batch) > 1 for batch in partial)

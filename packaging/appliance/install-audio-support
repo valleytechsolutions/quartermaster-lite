@@ -1,0 +1,15 @@
+#!/bin/sh
+# Run during dedicated Hackberry image assembly, after installing these packages.
+# Desktop installations retain their existing sound server and mixer settings.
+set -eu
+test "$(id -u)" = 0
+test -f /etc/quartermaster-lite/appliance
+for package in bluez alsa-utils pipewire pipewire-alsa pipewire-pulse wireplumber libspa-0.2-bluetooth pulseaudio-utils python3-dbus; do
+    test "$(dpkg-query -W -f='${db:Status-Status}' "$package")" = installed
+done
+systemctl --global enable pipewire.socket pipewire-pulse.socket wireplumber.service
+usermod -a -G audio,bluetooth pi
+# pipewire-alsa supplies the default PCM, so the unchanged core aplay path reaches
+# Bluetooth/USB sinks. Do not force a hardware card, unmute, or override its volume.
+test -f /etc/alsa/conf.d/99-pipewire-default.conf
+aplay -L | grep -q '^pipewire$'
