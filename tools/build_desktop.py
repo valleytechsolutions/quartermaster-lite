@@ -67,8 +67,11 @@ Description: Quartermaster interface for Linux handheld desktops
  Uses the pinned Quartermaster collection engine and a separate user profile.
 ''', newline="\n")
     for file in destination.rglob("*"):
-        if file.is_file():
+        if file.is_dir():
+            file.chmod(0o755)
+        elif file.is_file():
             file.chmod(0o755 if file.stat().st_mode & 0o111 else 0o644)
+    destination.chmod(0o755)
     return version
 
 

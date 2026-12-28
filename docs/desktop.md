@@ -21,6 +21,8 @@ Use a working **64-bit HackberryPi CM5 desktop**: Debian 12/13, Raspberry Pi OS 
 
 [Keyboard & touch](q20-controls.md) describes the Q20 controls. The installer preserves saved settings, logs and the existing desktop. Upgrades require closing Lite; `sudo apt remove quartermaster-lite-desktop` removes the application and helper but retains saved data. Do not install the desktop package on top of the dedicated appliance image.
 
+The current PR candidate also clears old Python bytecode during upgrades and repairs installed code-directory permissions. These packaging fixes are covered by reinstall/removal regression tests; the earlier experimental release asset has not been replaced.
+
 ## What this package provisions
 
 - The app, icon, menu shortcut, full pinned core and licenses.
