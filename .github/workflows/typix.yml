@@ -1,6 +1,8 @@
 name: Typix validation
 
 on:
+  push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
@@ -34,7 +36,7 @@ jobs:
       - name: Install radio and audio tools used by platform tests
         run: sudo apt-get update && sudo apt-get install -y iw alsa-utils pipewire-bin ffmpeg
       - name: Lint Typix changes
-        run: python -m pyflakes qtypix typix_tests tools/build_typix.py tools/render_typix.py tools/benchmark_typix.py
+        run: python -m pyflakes qtypix typix_tests tools/build_typix.py tools/render_typix.py tools/benchmark_typix.py tools/test_package_coexistence.py
       - name: Platform, input, package and keyboard routing tests
         env:
           SDL_VIDEODRIVER: dummy
@@ -81,6 +83,24 @@ jobs:
           quartermaster-typix-setup-user typix-test
           runuser -u typix-test -- /usr/bin/quartermaster-typix --version
           sh tools/test_typix_package.sh
+
+  coexistence:
+    name: Package coexistence (${{ matrix.image }})
+    runs-on: ubuntu-24.04
+    container: ${{ matrix.image }}
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [debian:bookworm, debian:trixie, kalilinux/kali-rolling]
+    steps:
+      - run: apt-get update && apt-get install -y git ca-certificates python3 dpkg-dev
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          submodules: recursive
+      - name: Verify both install orders and independent removal
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: python3 tools/test_package_coexistence.py
 
   keyboard:
     name: Optional keyboard firmware build
