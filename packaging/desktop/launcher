@@ -9,5 +9,6 @@ export QUARTERMASTER_ACCOUNTS="$profile/accounts.json"
 export QUARTERMASTER_LORA_IDENTITY="$profile/lora-identity.json"
 export QUARTERMASTER_HOME="$profile/data"
 export QMLITE_DESKTOP=1
+export QM_RADIO_SOCKET=/run/quartermaster-lite/radio.sock
 cd /usr/lib/quartermaster-lite-desktop
 exec /usr/bin/python3 -B -m qmlite --display sdl "$@"

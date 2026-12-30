@@ -51,7 +51,7 @@ def drive_options(settings):
         return {}
     chosen = serial(settings)
     return {"receiver": partial(Receiver, serial=chosen),
-            "sdr": lambda: present(hackrf.devices(), chosen)}
+            "sdr": hackrf.devices}
 
 
 def viewer(root, gps, settings, **kwargs):
@@ -111,6 +111,7 @@ class Native:
     source = "hackrf"
 
     def _native_init(self, chosen, devices):
+        self.source = "hackrf"
         self.serial = hackrf.serial_number(chosen) if chosen else ""
         self.hackrfs = devices or hackrf.devices
         self._hackrf_serial, self._source_detail, self._unplugged = "", "", False

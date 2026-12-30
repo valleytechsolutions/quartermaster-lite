@@ -9,11 +9,14 @@ SOCKET = "/run/quartermaster-lite/radio.sock"
 def configure():
     if os.environ.get("QMLITE_DESKTOP") != "1":
         return
+    # Spawned scan workers import the core directly, so the process-local
+    # wrapper alone cannot select this package's helper for them.
+    private_socket = os.environ.setdefault("QM_RADIO_SOCKET", SOCKET)
     from quartermaster.radio import helper_client
     original = helper_client.Client
 
     class DesktopClient(original):
-        def __init__(self, path=SOCKET, connect=None):
+        def __init__(self, path=private_socket, connect=None):
             super().__init__(path=path, connect=connect)
 
     helper_client.Client = DesktopClient
