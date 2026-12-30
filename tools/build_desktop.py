@@ -39,6 +39,7 @@ def stage(destination):
     for suffix in ("socket", "service"):
         text = (CORE / ("packaging/quartermaster-radio." + suffix)).read_text()
         # Only names and paths change. The reviewed core helper and sandbox are preserved.
+        text = text.replace("quartermaster-radio-helper", "quartermaster-lite-helper")
         text = text.replace("quartermaster-radio.", "quartermaster-lite-radio.")
         text = text.replace("/run/quartermaster/", "/run/quartermaster-lite/")
         text = text.replace("/usr/lib/quartermaster/", "/usr/lib/quartermaster-lite-desktop/")
@@ -58,8 +59,8 @@ Maintainer: valleytechsolutions <178694271+valleytechsolutions@users.noreply.git
 Section: net
 Priority: optional
 Installed-Size: {size}
-Depends: python3 (>= 3.11), python3-pil, python3-pygame, python3-numpy, python3-serial, python3-dbus, iw, wireless-tools, network-manager, bluez, alsa-utils, pulseaudio-utils, libusb-1.0-0, adduser, udev, systemd, procps
-Recommends: rtl-sdr, libasound2-plugins
+Depends: python3 (>= 3.11), python3-pil, python3-pygame, python3-numpy, python3-serial, python3-dbus, python3-cryptography, iw, wireless-tools, network-manager, bluez, alsa-utils, pulseaudio-utils, ffmpeg, rtl-sdr, usb-modeswitch, iproute2, ca-certificates, libusb-1.0-0, adduser, udev, systemd, procps
+Recommends: libasound2-plugins
 Suggests: pipewire-alsa, libspa-0.2-bluetooth, firmware-mediatek, firmware-realtek
 Homepage: https://github.com/valleytechsolutions/quartermaster-lite
 Description: Quartermaster interface for Linux handheld desktops

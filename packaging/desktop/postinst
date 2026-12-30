@@ -11,6 +11,22 @@ if [ "$1" = configure ]; then
     for group in quartermaster-radio quartermaster-usbreset; do
         getent group "$group" >/dev/null || addgroup --system "$group"
     done
+    # Keep the helper identity resolvable for system-bus authentication, while
+    # retaining the upstream systemd sandbox and a separate Lite account.
+    if ! getent passwd quartermaster-lite-helper >/dev/null; then
+        adduser --system --group --no-create-home --home /nonexistent \
+            --shell /usr/sbin/nologin quartermaster-lite-helper
+    fi
+    python3 -I -B - <<'PY'
+import grp
+import pwd
+account = pwd.getpwnam('quartermaster-lite-helper')
+if not (0 < account.pw_uid < 1000
+        and account.pw_dir == '/nonexistent'
+        and account.pw_shell == '/usr/sbin/nologin'
+        and account.pw_gid == grp.getgrnam('quartermaster-lite-helper').gr_gid):
+    raise SystemExit('Unexpected quartermaster-lite-helper account; refusing to start the radio service.')
+PY
     if [ -d /run/systemd/system ]; then
         systemctl daemon-reload
         systemctl enable --now quartermaster-lite-radio.socket

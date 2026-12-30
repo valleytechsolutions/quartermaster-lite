@@ -143,6 +143,7 @@ def test_instance_lock_blocks_duplicates_and_recovers_after_close(tmp_path):
 
 
 def test_desktop_client_uses_its_private_socket_and_leaves_appliance_alone(monkeypatch):
+    monkeypatch.delenv("QM_RADIO_SOCKET", raising=False)
     from quartermaster.radio import helper_client
     original = helper_client.Client
     monkeypatch.setattr(helper_client, "Client", original)
@@ -198,6 +199,15 @@ def test_debian_payload_preserves_core_helper_and_sandbox(tmp_path, monkeypatch)
     service = (tmp_path / "usr/lib/systemd/system/quartermaster-lite-radio.service").read_text()
     assert "CapabilityBoundingSet=CAP_NET_ADMIN CAP_NET_RAW" in service
     assert "NoNewPrivileges=yes" in service and "ProtectHome=yes" in service
+    assert "DynamicUser=yes" in service
+    assert "User=quartermaster-lite-helper" in service
+    assert "Group=quartermaster-lite-helper" in service
+    assert "quartermaster-typix" not in service
+    control = (tmp_path / "DEBIAN/control").read_text()
+    depends = next(line for line in control.splitlines() if line.startswith("Depends: "))
+    packages = {item.strip().split()[0] for item in depends.removeprefix("Depends: ").split(",")}
+    assert {"ffmpeg", "python3-cryptography", "rtl-sdr", "usb-modeswitch",
+            "iproute2", "ca-certificates", "adduser"} <= packages
     assert "/usr/lib/quartermaster-lite-desktop/radiod.py" in service
     assert not (tmp_path / "usr/lib/quartermaster").exists()
     assert not (tmp_path / "etc/NetworkManager").exists()

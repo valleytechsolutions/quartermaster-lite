@@ -30,7 +30,7 @@ def tap(app, box):
 
 def test_typix_pin_and_platform_are_independent(app):
     import quartermaster
-    assert quartermaster.__version__ == "1.5.12"
+    assert quartermaster.__version__ == "1.5.15"
     assert "Quartermaster-Typix" in quartermaster.__file__
     assert not app.cardputer and not app.waveshare and app.square is None
     assert app.cfg["ble_source"] == "auto"

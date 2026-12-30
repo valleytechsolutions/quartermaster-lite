@@ -103,6 +103,7 @@ def test_selected_usb_identity_reconnects_without_rtl_or_system_feed(radio, tmp_
     feed = tmp_path / "aircraft.json"
     feed.write_text(json.dumps({"now": NOW, "aircraft": [{"hex": "abcdef", "seen": 0, "messages": 10}]}))
     instance = radio.make(kind, serial="", feeds=(feed,))
+    assert instance.status()["source"] == "hackrf"
     tick(instance)
     first = instance.proc
     assert first.serial == SERIAL and instance.feed is None

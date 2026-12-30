@@ -515,22 +515,25 @@ class LiteUI:
 
     def radios(self, c, app, screen):
         shown = radio_screens.entries(app)
-        screen.clamp(len(shown), len(shown))
+        visible = 4
+        screen.clamp(len(shown), visible)
         descriptions = {"aircraft": "ADS-B aircraft · RTL-SDR or selected HackRF receiver",
                         "lora": "Meshtastic & MeshCore · supported USB LoRa radio",
                         "listen": "Receive audio · compatible RTL-SDR USB receiver",
                         "stick": "Receiver details, availability and health check"}
-        for i, (key, label, icon, _) in enumerate(shown):
-            y = 84 + i * 128
+        for offset, (key, label, icon, detail) in enumerate(shown[screen.top:screen.top + visible]):
+            i = screen.top + offset
+            y = 84 + offset * 128
             selected = i == screen.index
-            c.rect((18, y, self.size - 18, y + 112), fill=SURFACE_2 if selected else SURFACE,
+            c.rect((18, y, self.size - 42, y + 112), fill=SURFACE_2 if selected else SURFACE,
                    outline=GOLD if selected else LINE, radius=14)
             icons.draw(c, icon, 35, y + 25, 38, GOLD if selected else TEXT)
             c.text((95, y + 17), label, self.bold, TEXT)
             state, color = radio_screens.value(app, key)
-            c.text_right(self.size - 38, y + 22, state, self.small, color)
-            c.text((95, y + 65), descriptions[key], self.small, MUTED, width=565)
-            self.row_target((18, y, self.size - 18, y + 112), i)
+            c.text_right(self.size - 62, y + 22, state, self.small, color)
+            c.text((95, y + 65), descriptions.get(key, detail), self.small, MUTED, width=self.size - 157)
+            self.row_target((18, y, self.size - 42, y + 112), i)
+        self.scrollbar(c, screen, len(shown), visible, 84, 84 + visible * 128 - 16)
 
     def networks(self, c, app, screen):
         service = screen.service(app)

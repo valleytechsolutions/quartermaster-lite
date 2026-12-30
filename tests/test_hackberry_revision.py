@@ -69,7 +69,10 @@ def test_handheld_settings_keep_usb_lora_and_remove_cardputer_pins():
     screen = appliance.HandheldSettings(utilities=False)
     items = {key: (choices, help_line) for key, _, choices, help_line in screen.items if key}
     assert "lora" in items
-    assert not {"top_usb", "top_port", "gps_power"} & items.keys()
+    assert not {"top_usb", "top_port", "gps_power", "top_board", "top_board_status",
+                "top_module", "usb_warn_ma", "system_clock"} & items.keys()
+    keys = [key for key, _, _, _ in screen.items if key]
+    assert len(keys) == len(set(keys))
     assert "/dev/ttyS0" not in dict(items["gps_source"][0])
     assert "Cap" not in items["gps_source"][1]
     assert "USB" in items["lora"][1]
@@ -81,8 +84,12 @@ def test_radio_rows_have_direct_touch_actions(panel, monkeypatch):
     monkeypatch.setattr(radio_screens, "open_entry", lambda app, name: chosen.append(name))
     shown = radio_screens.entries(panel)
     for i, entry in enumerate(shown):
-        tap(panel, 360, 110 + 128 * i)
+        panel.screen.index = i
+        panel.compose()
+        tap(panel, 360, 110 + 128 * (i - panel.screen.top))
         assert chosen[-1] == entry[0]
+    assert panel.screen.top == len(shown) - 4
+    assert panel.lite.scroll is not None
 
 
 def test_wifi_list_can_open_password_without_tab(panel, monkeypatch):

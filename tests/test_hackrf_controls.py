@@ -15,6 +15,22 @@ SERIAL = "0123456789abcdef0123456789abcdef"
 DEVICE = dict(kind="hackrf", serial=SERIAL, port="1-2", label="HackRF")
 
 
+def test_auto_aircraft_uses_current_core_device_identity_contract(monkeypatch):
+    from quartermaster.modes.engine import Wardrive
+
+    found = [dict(DEVICE)]
+    monkeypatch.setattr(hackrf_aircraft, "LINUX", True)
+    monkeypatch.setattr(hackrf, "devices", lambda: list(found))
+    cfg = dict(adsb="auto", adsb_source="hackrf", adsb_hackrf_serial=SERIAL)
+    options = hackrf_aircraft.drive_options(cfg)
+    drive = SimpleNamespace(cfg=cfg, sdr=options["sdr"])
+    assert Wardrive._sky_wanted(drive)
+    found[0]["serial"] = "f" * 32
+    assert not Wardrive._sky_wanted(drive)
+    found.clear()
+    assert not Wardrive._sky_wanted(drive)
+
+
 def test_lite_selection_round_trip_uses_existing_atomic_profile_save(tmp_path):
     path = tmp_path / "config.json"
     cfg = preferences.load(path)
