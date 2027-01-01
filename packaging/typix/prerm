@@ -6,7 +6,8 @@ esac
 case "$1" in
     remove|deconfigure)
         if [ -d /run/systemd/system ]; then
-            systemctl disable --now quartermaster-typix-radio.socket quartermaster-typix-radio.service
+            systemctl disable --now quartermaster-typix-radio.socket quartermaster-typix-radio.service \
+                quartermaster-typix-scan.socket quartermaster-typix-scan.service
         fi
         ;;
 esac

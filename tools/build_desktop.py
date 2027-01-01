@@ -6,7 +6,11 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import scan_service  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 CORE = ROOT / "vendor/Quartermaster"
@@ -21,7 +25,7 @@ def copy(source, destination, mode=0o644):
 def stage(destination):
     version = re.search(r'__version__ = "([0-9.]+)"', (ROOT / 'qmlite/__init__.py').read_text())[1]
     app = destination / "usr/lib/quartermaster-lite-desktop"
-    for source, relative in ((ROOT / "qmlite", "qmlite"), (CORE / "quartermaster", "vendor/Quartermaster/quartermaster")):
+    for source, relative in ((ROOT / "qmlite", "qmlite"), (ROOT / "qmradio", "qmradio"), (CORE / "quartermaster", "vendor/Quartermaster/quartermaster")):
         shutil.copytree(source, app / relative, ignore=shutil.ignore_patterns("__pycache__", "*.pyc", ".*"))
     for source, relative in ((ROOT / "LICENSE", "LICENSE"), (CORE / "LICENSE", "vendor/Quartermaster/LICENSE")):
         copy(source, app / relative)
@@ -47,6 +51,8 @@ def stage(destination):
         path = destination / ("usr/lib/systemd/system/quartermaster-lite-radio." + suffix)
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, newline="\n")
+    scan_service.write(destination / "usr/lib/systemd/system", "quartermaster-lite", "Quartermaster Lite",
+                       "/usr/lib/quartermaster-lite-desktop", "quartermaster-lite-helper")
     control = destination / "DEBIAN"
     control.mkdir()
     for script in ("preinst", "postinst", "prerm", "postrm"):

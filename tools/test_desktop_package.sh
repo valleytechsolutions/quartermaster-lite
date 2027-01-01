@@ -6,6 +6,10 @@ test "$(id -u lite-test)" -ge 1000
 test -f /.dockerenv || test -f /run/quartermaster-disposable-test || {
     echo 'Requires a disposable container or explicitly marked disposable VM.' >&2; exit 1;
 }
+# The scan service: installed, complete, and only ever started by systemd.
+for unit in socket service; do test -f "/usr/lib/systemd/system/quartermaster-lite-scan.$unit"; done
+status=0; /usr/bin/python3 -I -B /usr/lib/quartermaster-lite-desktop/qmradio/helper.py || status=$?
+test "$status" = 2
 package=$(find "$PWD/build" -maxdepth 1 -name 'quartermaster-lite-desktop_*_all.deb' -print -quit)
 runuser -u lite-test -- env SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy \
     timeout --signal=TERM --kill-after=10 12 /usr/bin/quartermaster-lite-desktop --window --no-splash >/tmp/lite-smoke.log 2>&1 || result=$?
@@ -70,4 +74,5 @@ apt-get remove -y quartermaster-lite-desktop
 test "$before" = "$(sha256sum "$profile/config.json" "$profile/data/example.csv")"
 test ! -f /usr/bin/quartermaster-lite-desktop
 test ! -f /usr/lib/systemd/system/quartermaster-lite-radio.socket
+test ! -f /usr/lib/systemd/system/quartermaster-lite-scan.socket
 echo 'Desktop startup, upgrade and removal preserved the saved profile.'

@@ -8,7 +8,7 @@ from qtypix.shortcuts import ACTIONS, KEYS, SYMBOLS
 
 
 class TypixSettings(Settings):
-    def __init__(self):
+    def __init__(self, app=None):
         super().__init__(diy=True, updates=False, waveshare=False, cardputer=False)
         self.items[0:0] = [(None, "TYPIXDECK", None, ""),
                           ("typix_shortcuts", "Keyboard shortcuts", None,
@@ -19,6 +19,8 @@ class TypixSettings(Settings):
         entry = next(item for _, items in config.SECTIONS for item in items if item[0] == "lora")
         self.items.insert(4, ("lora", "USB LoRa reception", entry[2],
                              "Listen with a supported Meshtastic or MeshCore USB receiver. No GPIO cap is used."))
+        if app is not None:
+            self.items = app.scan_items(self.items)
 
     @staticmethod
     def value(app, key):

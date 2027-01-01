@@ -6,7 +6,8 @@ esac
 case "$1" in
     remove|deconfigure)
         if [ -d /run/systemd/system ]; then
-            systemctl disable --now quartermaster-lite-radio.socket quartermaster-lite-radio.service
+            systemctl disable --now quartermaster-lite-radio.socket quartermaster-lite-radio.service \
+                quartermaster-lite-scan.socket quartermaster-lite-scan.service
         fi
         ;;
 esac
