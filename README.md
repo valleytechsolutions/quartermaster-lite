@@ -1,14 +1,15 @@
 # Quartermaster Lite
 
-**[Quartermaster Typix 0.1.5 preview](https://github.com/valleytechsolutions/quartermaster-lite/releases/tag/v0.1.5-typix-preview.1)**
+**[Quartermaster Typix 0.1.6 preview](https://github.com/valleytechsolutions/quartermaster-lite/releases/tag/v0.1.6-typix-preview.1)**
 is available for the standard TypixDeck with a 1024 × 768 interface, animated alert
-cards, USB speaker playback and the Quartermaster 1.5.12 collection core. Installation,
-three-band recording, audible alerts and normal exit were checked on a TypixDeck CM4.
+cards, USB speaker playback and the Quartermaster 1.5.15 collection core. Version 0.1.6 has
+a new [scanner for 2.4, 5 and 6 GHz](docs/wardriving.md) and a new interface, both tested with
+simulated radios and displays so far. The 0.1.5 preview was checked on a TypixDeck CM4.
 See the [installation guide and animated gallery](docs/typixdeck.md) for hardware
 requirements and remaining preview limits. Its package, profile and core pin are
 separate from the Hackberry and uConsole application below.
 
-Quartermaster Lite adapts [Quartermaster](https://github.com/valleytechsolutions/Quartermaster) for handheld Raspberry Pi systems. The source checkout includes the [1.5.15 core update candidate](docs/upstream-parity.md); published 0.1.5 packages and images retain their documented core versions. The HackberryPi CM5 has a dedicated 720 × 720 screen layout with direct touch navigation, Q20 keyboard and trackpad input, a session dashboard, animated Home icons, GPS and battery status, and the same bundled Quartermaster collection and alert code. An active drive starts after a valid GPS fix. With a valid battery reading, Lite saves and stops the drive at 5%; an unavailable gauge is hidden.
+Quartermaster Lite adapts [Quartermaster](https://github.com/valleytechsolutions/Quartermaster) for handheld Raspberry Pi systems. The source checkout includes the [1.5.15 core update candidate](docs/upstream-parity.md); earlier packages and images retain their documented core versions. The HackberryPi CM5 has a dedicated 720 × 720 screen layout with direct touch navigation, Q20 keyboard and trackpad input, a session dashboard, animated Home icons, GPS and battery status, and the same bundled Quartermaster collection and alert code. An active drive starts after a valid GPS fix. With a valid battery reading, Lite saves and stops the drive at 5%; an unavailable gauge is hidden.
 
 ![Animated Home](docs/screens/home-motion.webp)
 
@@ -18,10 +19,10 @@ The Home screen has eight shortcuts. Tap one to open it; tap **Back** at the upp
 
 | Hardware | Package | Installation |
 | --- | --- | --- |
-| Standard TypixDeck with working manufacturer OS | [Typix 0.1.5 preview](https://github.com/valleytechsolutions/quartermaster-lite/releases/tag/v0.1.5-typix-preview.1) | [Typix installation and gallery](docs/typixdeck.md) |
+| Standard TypixDeck with working manufacturer OS | [Typix 0.1.6 preview](https://github.com/valleytechsolutions/quartermaster-lite/releases/tag/v0.1.6-typix-preview.1) | [Typix installation and gallery](docs/typixdeck.md) |
 | HackberryPi CM5 Lite with Q20 Classic and a spare microSD card | [Published releases](https://github.com/valleytechsolutions/quartermaster-lite/releases) | [Dedicated image instructions](docs/cm5.md) |
-| HackberryPi CM5 with a working Debian, Raspberry Pi OS or Kali desktop | [0.1.5 candidate / PR #4](https://github.com/valleytechsolutions/quartermaster-lite/pull/4) | [Desktop .deb installation](docs/desktop.md) |
-| ClockworkPi uConsole CM4 with a working 64-bit desktop | Same desktop candidate | [Install on uConsole](docs/uconsole.md) |
+| HackberryPi CM5 with a working Debian, Raspberry Pi OS or Kali desktop | [0.1.6 preview](https://github.com/valleytechsolutions/quartermaster-lite/releases/tag/v0.1.6-desktop-preview.1) | [Desktop .deb installation](docs/desktop.md) |
+| ClockworkPi uConsole CM4 with a working 64-bit desktop | Same desktop package | [Install on uConsole](docs/uconsole.md) |
 
 The Hackberry image is configured to boot into Quartermaster Lite and includes a local Terminal and Chromium in Settings. The desktop package adds an application menu entry and optional desktop shortcut without replacing the operating system. **The Hackberry image is specific to the CM5; do not flash it to a uConsole.**
 
@@ -31,9 +32,13 @@ The image and desktop package include the full pinned Quartermaster core. GitHub
 
 The source also offers experimental [HackRF / PortaPack HRF aircraft reception](docs/hackrf.md) through an explicit receiver choice in Settings. It uses optional Linux receiver tools and keeps RTL-SDR as the default. Physical reception and sustained USB performance on the handheld remain to be accepted. Use matching desktop release assets or CI artifacts; earlier OS images do not include this receiver.
 
+![Wardrive with one color for each band](docs/screens/wardrive.png)
+
 ## Preview status
 
-The 0.1.5 candidate retains the Preview 4 fixes and [Q20 controls](docs/q20-controls.md), cursor editing, keyboard focus, bounded pointer-event handling and desktop resizing, and adds the optional HackRF receiver. Native layouts avoid drawing an unused shared frame first. The Debian package includes dependencies, a separate radio helper, profile-preserving upgrades/removal and duplicate-instance protection. Existing saved notification choices are retained; fresh Lite configurations enable all notification categories.
+Version 0.1.6 shares every permitted channel between all Wi-Fi radios, keeps Bluetooth listening all the time, applies your country to Linux so that 6 GHz is scanned, and shows each band in its own color. [How scanning works](docs/wardriving.md) lists what was measured and what still needs a real drive.
+
+The preview packages retain the Preview 4 fixes and [Q20 controls](docs/q20-controls.md), cursor editing, keyboard focus, bounded pointer-event handling and desktop resizing, and add the optional HackRF receiver. Native layouts avoid drawing an unused shared frame first. The Debian package includes dependencies, a separate radio helper, profile-preserving upgrades/removal and duplicate-instance protection. Existing saved notification choices are retained; fresh Lite configurations enable all notification categories.
 
 The image's installed files and application were exercised in ARM64 emulation. Packaging, application import, screen rendering, controls and desktop installation passed automated checks. A native boot on the HackberryPi, its display, Q20 keyboard and trackpad, speaker, battery, radios and sustained wardriving still need physical acceptance. Reception and throughput on a HackberryPi have not been measured. Keep your current boot media while testing this preview.
 

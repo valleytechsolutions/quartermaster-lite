@@ -100,7 +100,7 @@ def test_sdl_delivers_function_keys_touch_and_clean_shutdown(monkeypatch):
     import threading
     import pygame
     from PIL import Image
-    from qtypix.alert_view import Pulse
+    from qmlite.alert_view import Pulse
     from qtypix.display import SdlDisplay
     display = SdlDisplay(window=True)
     try:

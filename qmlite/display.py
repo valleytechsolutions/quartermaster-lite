@@ -142,7 +142,8 @@ class SdlDisplay:
         picture = fit(img, (self.width, self.height))
         data = (picture if picture.mode == "RGB" else picture.convert("RGB")).tobytes()
         # Keep display metadata together with its pixels across focus changes.
-        packet = (data, picture.info.get("idle_dial"), picture.info.get("idle_symbols", ()))
+        packet = (data, picture.info.get("idle_dial"), picture.info.get("idle_symbols", ()),
+                  picture.info.get("live", ()))
         with self._lock:
             if packet == self._shown:
                 return  # The same picture as on the screen: nothing to send.
@@ -155,7 +156,7 @@ class SdlDisplay:
             os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
             os.environ.setdefault("SDL_VIDEO_X11_WMCLASS", "quartermaster-lite")
             import pygame
-            from qmlite import compass
+            from qmlite import compass, live
             if self._stop.is_set():
                 return
             video = pygame.display
@@ -195,7 +196,7 @@ class SdlDisplay:
         # from stopping at the screen's edge. In a window, a mouse points and clicks like a finger.
         pad = not self.direct
         focused = True
-        dial, symbols, poses = None, (), []
+        dial, symbols, poses, moving, next_move = None, (), [], (), 0.0
         start = clock()
         next_tick = start
         if pad:
@@ -288,7 +289,7 @@ class SdlDisplay:
                         packet, self._frame = self._frame, None
                     if packet is None:
                         continue
-                    data, dial, symbols = packet
+                    data, dial, symbols, moving = packet
                     frame = pygame.image.frombuffer(data, (self.width, self.height), "RGB")
                     if dial:
                         x, y, ink = dial
@@ -302,18 +303,21 @@ class SdlDisplay:
                         frame.blit(scaled, (int(x), int(y)))
                     poses = [0] * len(symbols)
                     screen.blit(frame, (0, 0))
+                dirty = []
+
+                def paint(tile, area):
+                    target = pygame.Rect(physical_rect(area, surface_size, self.width))
+                    bitmap = pygame.image.frombuffer(tile.tobytes(), tile.size, "RGB")
+                    if target.size != tile.size:
+                        bitmap = pygame.transform.smoothscale(bitmap, target.size)
+                    return screen.blit(bitmap, target)
+
                 # Only the idle Home view opts in. Group the rim and changed symbols
                 # in one presentation, without invoking the application or moving targets.
                 if dial and focused and (full or clock() >= next_tick):
                     elapsed = clock() - start
                     patch = compass.glint(base, ink, elapsed)
-                    def paint(tile, area):
-                        target = pygame.Rect(physical_rect(area, surface_size, self.width))
-                        bitmap = pygame.image.frombuffer(tile.tobytes(), tile.size, "RGB")
-                        if target.size != tile.size:
-                            bitmap = pygame.transform.smoothscale(bitmap, target.size)
-                        return screen.blit(bitmap, target)
-                    dirty = [paint(patch, rect)]
+                    dirty.append(paint(patch, rect))
                     for index, symbol in enumerate(symbols):
                         pose = symbol.pose(elapsed)
                         if poses[index] == pose:
@@ -324,10 +328,19 @@ class SdlDisplay:
                     # Missed frames are skipped, never queued up after suspension.
                     step = int(elapsed / compass.FRAME_INTERVAL) + 1
                     next_tick = start + step * compass.FRAME_INTERVAL
-                    if not full:
-                        pygame.display.update(dirty)
+                # The live channel picture: a small area of its own, drawn here so that it stays smooth while the
+                # collector has the processor.
+                if moving and focused and (full or clock() >= next_move):
+                    now = clock()
+                    next_move = now + live.FRAME
+                    for part, x, y in moving:
+                        tile = part.frame(now)
+                        if tile is not None:
+                            dirty.append(paint(tile, (x, y, *tile.size)))
                 if full:
                     pygame.display.flip()
+                elif dirty:
+                    pygame.display.update(dirty)
         finally:
             pygame.display.quit()
 

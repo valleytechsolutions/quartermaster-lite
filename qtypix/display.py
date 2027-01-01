@@ -134,7 +134,7 @@ class SdlDisplay:
         # Keep display metadata together with its pixels across focus changes.
         packet = (data, picture.info.get("idle_dial"), picture.info.get("idle_symbols", ()),
                   picture.info.get("control_regions", ()), picture.info.get("control_view"),
-                  picture.info.get("alert_pulse"))
+                  picture.info.get("alert_pulse"), picture.info.get("live", ()))
         with self._lock:
             if packet == self._shown:
                 return  # The same picture as on the screen: nothing to send.
@@ -147,7 +147,7 @@ class SdlDisplay:
             os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
             os.environ.setdefault("SDL_VIDEO_X11_WMCLASS", "quartermaster-typix")
             import pygame
-            from qmlite import compass
+            from qmlite import compass, live
             if self._stop.is_set():
                 return
             video = pygame.display
@@ -187,7 +187,7 @@ class SdlDisplay:
         # from stopping at the screen's edge. In a window, a mouse points and clicks like a finger.
         pad = not self.direct
         focused = True
-        dial, symbols, poses = None, (), []
+        dial, symbols, poses, moving, next_move = None, (), [], (), 0.0
         pulse, pulse_pose = None, None
         feedback, outline, frame = Feedback(), None, None
         start = clock()
@@ -298,7 +298,7 @@ class SdlDisplay:
                         packet, self._frame = self._frame, None
                     if packet is None:
                         continue
-                    data, dial, symbols, regions, view, pulse = packet
+                    data, dial, symbols, regions, view, pulse, moving = packet
                     pulse_pose = None
                     feedback.targets(regions, view)
                     outline = None
@@ -337,6 +337,15 @@ class SdlDisplay:
                     # Missed frames are skipped, never queued up after suspension.
                     step = int(elapsed / compass.FRAME_INTERVAL) + 1
                     next_tick = start + step * compass.FRAME_INTERVAL
+                # The live channel picture: a small area of its own, drawn here so that it stays smooth while the
+                # collector has the processor.
+                if moving and focused and (full or clock() >= next_move):
+                    now = clock()
+                    next_move = now + live.FRAME
+                    for part, x, y in moving:
+                        tile = part.frame(now)
+                        if tile is not None:
+                            dirty.append(paint(tile, (x, y, *tile.size)))
                 # A new alert breathes for three seconds, then becomes static.
                 # Its cached 64 px badge never invokes collection or repaints a page.
                 if pulse is not None and focused:

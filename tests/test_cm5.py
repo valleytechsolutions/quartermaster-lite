@@ -20,7 +20,7 @@ def test_grid_matches_home_navigation(theme, bottom):
         menu = Menu()
         ui = render.LiteUI()
         app = SimpleNamespace(gps=SimpleNamespace(snapshot=lambda: {"valid": True, "satellites": 14}),
-                              wardriving=False, recon_running=False, cfg={}, hw=SimpleNamespace(adapters=[], stalled=False),
+                              wardriving=False, recon_running=False, cfg={}, hw=SimpleNamespace(adapters=[], bluetooth=[], stalled=False),
                               nodes=SimpleNamespace(in_use=lambda: []))
         ui.home(gfx.Canvas((720, 720)), app, menu, bottom)
         assert len(ui.targets) == len(menu.TILES) == 8

@@ -1,13 +1,14 @@
-# Quartermaster Typix 0.1.5 — preview 1
+# Quartermaster Typix 0.1.6 — preview 1
 
 Quartermaster Typix is an application for the **standard TypixDeck**, with a native
-1024×768 interface and the pinned Quartermaster 1.5.12 collection core. This release
-has been checked on a TypixDeck CM4 running the manufacturer's Debian 13 desktop,
+1024×768 interface and the pinned Quartermaster 1.5.15 collection core. The 0.1.5 preview
+was checked on a TypixDeck CM4 running the manufacturer's Debian 13 desktop,
 with a USB GPS and an ALFA MT7921U tri-band adapter. CM5 and other OS combinations
-still need physical acceptance. This is an application package for a working Typix
+still need physical acceptance, and so do the scanner and the interface that are new in
+0.1.6: they were tested with simulated radios and displays only. This is an application package for a working Typix
 desktop, not a flashable OS image.
 
-**[Download the Typix 0.1.5 preview](https://github.com/valleytechsolutions/quartermaster-lite/releases/tag/v0.1.5-typix-preview.1)** ·
+**[Download the Typix 0.1.6 preview](https://github.com/valleytechsolutions/quartermaster-lite/releases/tag/v0.1.6-typix-preview.1)** ·
 [Copy-ready installation instructions](typix-install.md)
 
 Use the package named **quartermaster-typix**. The Hackberry image and the
@@ -17,7 +18,11 @@ These are the actual application renderer at 1024×768 with synthetic demonstrat
 data, not photographs or measurements from a physical TypixDeck.
 
 ![Typix home](images/typix-home.png)
-![Typix wardrive](images/typix-wardrive-live.png)
+![Typix wardrive with the moving channel picture](images/typix-wardrive-motion.webp)
+![Typix hardware](images/typix-hardware.png)
+
+Green is 2.4 GHz, cyan 5 GHz, violet 6 GHz and blue Bluetooth. See
+[how scanning works](wardriving.md).
 
 ### Alert cards
 
@@ -48,19 +53,19 @@ services installed. The application package does not replace the OS, kernel, boo
 configuration, keyboard firmware or ESP32 firmware.
 
 1. Save any active drive and quit Quartermaster before upgrading.
-2. Download `quartermaster-typix_0.1.5.preview1_all.deb` and `SHA256SUMS.txt` from
-   the [Typix release](https://github.com/valleytechsolutions/quartermaster-lite/releases/tag/v0.1.5-typix-preview.1).
+2. Download `quartermaster-typix_0.1.6.preview1_all.deb` and `SHA256SUMS.txt` from
+   the [Typix release](https://github.com/valleytechsolutions/quartermaster-lite/releases/tag/v0.1.6-typix-preview.1).
 3. In a terminal in the download folder, verify and install:
 
    ```sh
    sha256sum --check SHA256SUMS.txt &&
-   sudo apt install ./quartermaster-typix_0.1.5.preview1_all.deb &&
+   sudo apt install ./quartermaster-typix_0.1.6.preview1_all.deb &&
    sudo quartermaster-typix-setup-user "$USER"
    ```
 
 4. On first installation, log out of the desktop and log back in to apply group
-   membership. Check `quartermaster-typix --version`; it should report Typix 0.1.5
-   with Quartermaster 1.5.12.
+   membership. Check `quartermaster-typix --version`; it should report Typix 0.1.6
+   with Quartermaster 1.5.15.
 5. Open **Quartermaster Typix** from the application menu. It opens full screen; the
    launcher also offers **Open in a window**. The command is `quartermaster-typix`;
    add `--window` for a resizable window.
@@ -73,13 +78,13 @@ configuration, keyboard firmware or ESP32 firmware.
 
 Upgrades preserve existing category and scan-mode choices. To enable all supported
 alert categories, use **Settings → Drive Alerts → Alert me about** and enable the
-categories you want. **Popular + full sweeps** is an optional channel schedule;
-Auto remains the default. These choices do not change tone assignments or evidence
+categories you want. These choices do not change tone assignments or evidence
 requirements. Start a wardrive after checking Hardware; located logging waits for
 a usable GPS fix. Finish with **Stop + save** before disconnecting receivers.
 
 Settings and logs use `${XDG_STATE_HOME:-~/.local/state}/quartermaster-typix`.
-The radio helper uses `/run/quartermaster-typix/radio.sock`. The launcher exports
+The scan service uses `/run/quartermaster-typix/scan.sock` and the radio helper
+`/run/quartermaster-typix/radio.sock`. The launcher exports
 `QM_RADIO_SOCKET` before importing the core, and isolated scan workers inherit it.
 This covers direct clients, captured function defaults and worker processes; replacing
 only the client class does not route all of them. Existing Quartermaster,
@@ -162,8 +167,9 @@ GPIO transport and Waveshare controls are not exposed in Typix settings.
 The Typix application is `qtypix/`. Its current core is pinned independently under
 `vendor/Quartermaster-Typix`; Lite's existing `vendor/Quartermaster` pin remains unchanged.
 Generic display editing and gesture helpers are reused from Lite. Licenses and upstream
-credits are retained. No collection algorithms, Wi-Fi pacing, signal evidence, alert
-policy, GPS gating or saved-data formats are changed by this port.
+credits are retained. Channel scheduling and Bluetooth listening are in `qmradio/` and are
+shared by both apps. Signal evidence, alert policy, GPS gating and saved-data formats are
+those of the core.
 The app adds missing `/usr/sbin` and `/sbin` entries to its own command search path so
 installed radio tools can be found in a standard Debian desktop session. This does not
 change the user's system environment or regulatory restrictions.
@@ -185,7 +191,7 @@ python3 tools/build_typix.py --out build
 
 ### Validation and limits
 
-On the standard TypixDeck CM4, installation and upgrade preserved settings and logs.
+These checks were made with 0.1.5 on the standard TypixDeck CM4. Installation and upgrade preserved settings and logs.
 Touch navigation, plausible battery readings, clear speaker playback, visible natural
 alert cards, Wi-Fi/BLE collection, saved CSVs and return to the desktop were checked.
 The final two drives saved 127 and 128 located rows with Wi-Fi observations on all
@@ -221,28 +227,9 @@ The live list and band counters use the same theme palette as Quartermaster:
 a band badge; Bluetooth rows have a separate BT badge. Other themes use the core's
 own corresponding colors.
 
-The pinned engine shares exact, permitted channels between eligible USB adapters and
-supported native nodes. It preserves saved band limits and only assigns frequencies
-the hardware and current regulatory domain allow. All three channel-priority modes
-use this allocator:
-
-- **Auto** scans full assigned shares.
-- **Popular + full sweeps** revisits locally learned channels within each USB share,
-  interleaved with full assigned sweeps. Without usable history it uses full sweeps.
-- **Full + popular (2 USB)** gives one eligible USB radio the popular-revisit schedule
-  when at least two participate; the others perform full assigned sweeps.
-
-The built-in adapter retains its NetworkManager/internet role. Fresh completed coverage
-can be accounted for by the allocator; unsupported independent scanners and temporary
-radio transfers may overlap. Coverage expands before it is reduced during recovery, rather
-than hiding channels when a receiver disappears. Hardware and performance pages report
-the actual sharing, fallback and unavailable-channel states. Per-channel dwell timing
-still belongs to the driver; popular revisits do not force a shorter dwell.
-
-No Kismet comparison or physical throughput improvement has been established by host
-tests. A useful comparison needs the same receivers, antennas, legal channel set,
-route, interval and GPS conditions, measuring discovery latency and unique located
-networks as well as scan completion times.
+All Wi-Fi radios share one list of channels, and the country you choose is applied to
+Linux so that permitted 6 GHz channels are scanned. [How scanning works](wardriving.md)
+has the details, the simulated measurements and their limits.
 
 ## Alerts and display feedback
 

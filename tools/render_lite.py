@@ -6,6 +6,7 @@ It runs Quartermaster's tools/render_screens.py tour (the same sample wardrive, 
 App and LiteUI in place of the CardputerZero's, so the pictures show exactly what Lite shows for that state."""
 
 import argparse
+import math
 from pathlib import Path
 import sys
 import tempfile
@@ -17,7 +18,7 @@ import qmlite  # noqa: E402
 qmlite.use_vendored()
 sys.path.insert(0, str(qmlite.VENDOR / "tools"))
 import render_screens as qm  # noqa: E402
-from qmlite import boot  # noqa: E402
+from qmlite import boot, live  # noqa: E402
 from qmlite.app import LiteApp  # noqa: E402
 from quartermaster.alerts import tones  # noqa: E402
 from quartermaster.ui import gfx  # noqa: E402
@@ -46,6 +47,15 @@ def main():
         utilities.Utilities.launch = lambda *_: None  # Sample tours must never start system applications.
     qm.old_logs(root)
     app = qm.build(root, theme=args.theme)
+    # A made-up channel picture and a working scan service, so that the live parts have something to show.
+    app.scan_country, app.scan_problem = "US", ""
+    app.cfg["country_set"] = True
+    app.apply_country = lambda say=False: None
+    app.survey = lambda: live.sample_survey() if app.wardriving or app.recon_running else None
+    for name, size in (("wifi", 9), ("ble", 4), ("rows", 11)):
+        trend = app.lite.trends[name]
+        trend.add = lambda *args, **kwargs: None
+        trend.steps.extend(round(size * (1 + .6 * math.sin(i / 4 + size) + .3 * math.sin(i * 1.7))) for i in range(60))
     app.cap.cardputer = False
     app.cap.usb_supported = True
     count = [0]

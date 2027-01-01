@@ -129,7 +129,12 @@ def test_shortcut_opens_wardrive_without_starting_it(app):
 def test_settings_hides_gpio_but_preserves_latest_radio_controls(app):
     app.navigate("Settings")
     names = {item[0] for item in app.screen.items}
-    assert {"radio_assignments", "wifi_channel_priority", "lora", "typix_shortcuts"} <= names
+    assert {"radio_assignments", "lora", "typix_shortcuts"} <= names
+    # The older scanner's own settings are there only while that scanner is the one at work.
+    assert not names & {"wifi_channel_priority", "direct_scan", "radio_tuning"}
+    app.scan_problem = "The scan service is not installed."
+    app.navigate("Settings")
+    assert "wifi_channel_priority" in {item[0] for item in app.screen.items}
     assert not names & {"scout_status", "scout_scan_band", "gps_power", "top_port", "top_usb", "top_board", "pi_hat"}
 
 
@@ -164,7 +169,7 @@ def test_touch_settings_shortcuts_and_assignment(app):
     tap(app, target)
     assert isinstance(app.screen, ShortcutSettings)
     app.compose()
-    target = next(box for box, name in app.lite.targets if box[0] == 218 and box[1] == 180)
+    target = next(box for box, name in app.lite.targets if box[0] == 218 and box[1] == 172)
     tap(app, target)
     assert isinstance(app.screen, Picker)
     app.screen.index = next(i for i, option in enumerate(app.screen.options) if option[0] == "Stats")
@@ -176,7 +181,7 @@ def test_radio_assignment_uses_core_lock_during_collection(app):
     app.hw.adapters[0] = dict(app.hw.adapters[0], radio_id="wifi:" + "1" * 32)
     app.navigate("Hardware")
     app.compose()
-    target = next(box for box, name in app.lite.targets if box[0] == 218 and box[1] == 176)
+    target = next(box for box, name in app.lite.targets if box[0] == 218 and box[1] == 168)
     tap(app, target)
     assert isinstance(app.screen, Picker)
     assert any(choice[0] == "auto" for choice in app.screen.options)
@@ -184,7 +189,7 @@ def test_radio_assignment_uses_core_lock_during_collection(app):
     app.start_wardrive(ask=False)
     app.navigate("Hardware")
     app.compose()
-    target = next(box for box, name in app.lite.targets if box[0] == 218 and box[1] == 176)
+    target = next(box for box, name in app.lite.targets if box[0] == 218 and box[1] == 168)
     before = dict(app.cfg.get("radio_assignments", {}))
     tap(app, target)
     assert not isinstance(app.screen, Picker)
@@ -246,7 +251,7 @@ def test_sidebar_keeps_the_parent_section_on_nested_pages(app):
             app.push(RadioAssignments())
         image = app.compose()
         expected = ImageColor.getrgb(GOLD) if isinstance(GOLD, str) else GOLD
-        assert image.getpixel((100, 97 + NAV.index(name) * 62))[:3] == expected
+        assert image.getpixel((12, 116 + [page for page, _ in NAV].index(name) * 62))[:3] == expected
     app.home()
     assert app.lite.section(app) == "Home"
 
@@ -305,7 +310,7 @@ def test_typix_start_fix_loss_recovery_and_saved_three_band_rows(app, drawn):
     app.navigate("Wardrive")
     app.compose()
     # Use the real touch Start action, then feed the real core collection sink.
-    tap(app, (242, 503, 980, 577))
+    tap(app, (218, 566, 1004, 650))
     assert app.wardriving and app.drive.status()["rows"] == 0
     app.gps.fix = dict(FIX)
     seen = networks(3)
@@ -318,7 +323,7 @@ def test_typix_start_fix_loss_recovery_and_saved_three_band_rows(app, drawn):
     app.compose()
     from quartermaster.ui.gfx import BAND_COLOR
     for band, color in BAND_COLOR.items():
-        assert any(text == band and ink == color and xy[1] >= 480 for text, ink, xy in drawn)
+        assert any(text == band + " GHz" and ink == color and 200 < xy[1] < 262 for text, ink, xy in drawn)
     app.gps.fix = {"valid": False, "source": "/dev/ttyUSB0"}
     app.drive._wifi_sink([dict(seen[0], bssid="02:00:00:00:ff:01")], app.drive.adapters[0])
     drawn.clear()
@@ -461,7 +466,7 @@ def test_core_detection_selects_tone_and_visible_typix_banner(app, drawn, tmp_pa
 
 
 def test_alert_animation_is_small_bounded_and_does_not_change_its_symbol():
-    from qtypix.alert_view import Pulse, tile
+    from qmlite.alert_view import Pulse, tile
     pulse = Pulse(20, 30, (235, 90, 80), (40, 16, 19), 100.0)
     assert pulse.pose(100.0) != pulse.pose(100.5)
     assert pulse.pose(103.0) == pulse.pose(1000000.0) == 2
@@ -473,7 +478,7 @@ def test_alert_animation_is_small_bounded_and_does_not_change_its_symbol():
 
 
 def test_recon_banner_preserves_confidence_signal_and_group_count(app, drawn, monkeypatch):
-    from qtypix import alert_view
+    from qmlite import alert_view
     event = dict(category="glasses", label="Smart glasses", confidence=2, address="00:11:22:33:44:55",
                  name="Example", time=100, rssi=-65)
     monkeypatch.setattr(alert_view.source, "fresh_alert", lambda _: event)

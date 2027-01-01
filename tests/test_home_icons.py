@@ -22,7 +22,7 @@ def home(theme="dark", selection=0):
         view.index = selection
         app = SimpleNamespace(gps=SimpleNamespace(snapshot=lambda: {"valid": True}),
                               wardriving=False, recon_running=False, cfg={},
-                              hw=SimpleNamespace(adapters=[], stalled=False), nodes=SimpleNamespace(in_use=lambda: []))
+                              hw=SimpleNamespace(adapters=[], bluetooth=[], stalled=False), nodes=SimpleNamespace(in_use=lambda: []))
         canvas = gfx.Canvas((720, 720))
         ui.home(canvas, app, view, 720)
         return canvas.image, ui.targets

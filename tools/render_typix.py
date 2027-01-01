@@ -28,6 +28,16 @@ def build(root):
     display.width, display.height = 1024, 768
     app = samples.build(root, display=display)
     app.cap.cardputer, app.cap.usb_supported = False, True
+    # A made-up channel picture and a working scan service, so that the live parts have something to show.
+    from qmlite import live
+    app.scan_country, app.scan_problem = "US", ""
+    app.apply_country = lambda say=False: None
+    app.survey = lambda: live.sample_survey() if app.wardriving or app.recon_running else None
+    import math
+    for name, size in (("wifi", 9), ("ble", 4), ("rows", 11)):
+        trend = app.lite.trends[name]
+        trend.add = lambda *args, **kwargs: None
+        trend.steps.extend(round(size * (1 + .6 * math.sin(i / 4 + size) + .3 * math.sin(i * 1.7))) for i in range(60))
     return app
 
 

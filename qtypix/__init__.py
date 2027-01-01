@@ -1,6 +1,6 @@
 """Quartermaster for the standard TypixDeck. Shares the pinned collection core."""
 
-__version__ = "0.1.5"
+__version__ = "0.1.6"
 
 
 import sys

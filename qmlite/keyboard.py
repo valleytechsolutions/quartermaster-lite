@@ -1,6 +1,7 @@
 """Q20 guidance and visible keyboard focus without remapping the keyboard firmware."""
+from qmlite import live
 from quartermaster.ui.screens.base import Screen
-from quartermaster.ui.gfx import GOLD, LINE, MUTED, SURFACE, TEXT
+from quartermaster.ui.gfx import GOLD, MUTED, TEXT
 
 
 class Controls(Screen):
@@ -25,7 +26,7 @@ def render(ui, c):
     for title, detail in sections:
         lines = c.wrap(detail, 616, ui.tiny)
         height = 38 + len(lines) * 22
-        c.rect((22, y, 698, y + height), fill=SURFACE, outline=LINE, radius=12)
+        live.card(c, (22, y, 698, y + height), radius=12)
         c.text((40, y + 12), title, ui.small, GOLD)
         for i, line in enumerate(lines):
             c.text((40, y + 38 + i * 22), line, ui.tiny, MUTED)
