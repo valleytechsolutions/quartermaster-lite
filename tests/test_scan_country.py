@@ -113,3 +113,49 @@ def test_settings_offer_only_what_works_with_the_scanner():
     assert ScanApp.scan_items(SimpleNamespace(scan_problem=""), items) == [
         items[0], ("deep_scan", "USB monitor mode", [(False, "Off")], SPARE)]
     assert ScanApp.scan_items(SimpleNamespace(scan_problem="gone"), items) == items
+
+
+def keeper(linux, clock=lambda: 0.0, **cfg):
+    found = country.Keeper(cfg, clock=clock)
+    found.start(linux, linux)
+    return found
+
+
+@pytest.fixture(autouse=True)
+def quick(monkeypatch):
+    monkeypatch.setattr(country.time, "sleep", lambda seconds: None)
+
+
+def test_a_country_that_linux_drops_during_a_drive_is_put_back():
+    """A TypixDeck starts as CN and is US only while its router says so. Losing the router took 6 GHz away."""
+    linux = Linux("US")
+    kept = keeper(linux, country="US", country_set=True)
+    assert linux.asked == [] and not kept.hold(linux, linux)
+    for times in (1, 2, 3):
+        linux.now, linux.next = "CN", None
+        assert kept.hold(linux, linux) and linux.now == "US" and linux.asked == ["US"] * times
+    assert not kept.hold(linux, linux) and kept.restored == 3
+
+
+def test_a_country_that_linux_refuses_is_not_asked_for_all_the_time():
+    now = [0.0]
+    linux = Linux("CN", obeys=False)
+    kept = keeper(linux, lambda: now[0], country="US", country_set=True)
+    linux.asked.clear()
+    for now[0] in range(0, 60):
+        assert not kept.hold(linux, linux)
+    assert linux.asked == ["US", "US"]
+
+
+def test_without_a_choice_the_country_of_the_start_is_kept(monkeypatch):
+    monkeypatch.setattr(country, "from_zone", lambda: "US")
+    linux = Linux("DE")
+    kept = keeper(linux)
+    linux.now, linux.next = "CN", None
+    assert kept.hold(linux, linux) and linux.now == "DE"
+    linux = Linux("00")
+    kept = keeper(linux)
+    linux.now, linux.next = "00", None
+    assert kept.hold(linux, linux) and linux.now == "US"
+    monkeypatch.setattr(country, "from_zone", lambda: "")
+    assert not keeper(Linux("00")).hold(linux, linux)

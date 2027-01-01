@@ -129,13 +129,14 @@ def same(one, other):
 
 class TurboFleet:
     def __init__(self, adapters, sink, interval=0.0, client=None, connect=None, bands=None, events=None, link=nl80211.Netlink,
-                 finish=None, conductor=None, sys_net=SYS_NET, clock=time.monotonic):
+                 finish=None, conductor=None, keeper=None, sys_net=SYS_NET, clock=time.monotonic):
         self.adapters, self.sink, self.interval, self.client = list(adapters), sink, interval, client
         self.bands = frozenset(bands) if bands else None
         self.link, self.sys_net, self.clock = link, sys_net, clock
         self.connect, self.tried = connect, -1e9
         self.finish = finish or (lambda net: net)
         self.conductor = conductor or Conductor()
+        self.keeper = keeper
         self.make_events, self.events = events or Events, None
         self.stagger, self.spacing, self.performance = 0.0, {}, None
         self.lock = threading.Lock()
@@ -215,6 +216,12 @@ class TurboFleet:
             return
         if radio.wiphy < 0:
             raise OSError(errno.ENODEV, "Adapter unplugged")
+        if self.keeper is not None:
+            try:
+                if self.keeper.hold(self.client, link):
+                    rules = self.events.rules
+            except OSError:
+                self._note("Keeping the Wi-Fi country")
         found = nl80211.channels(link, radio.wiphy).get(radio.wiphy, {})
         radio.seen_rules, radio.read_at = rules, self.clock()
         radio.channels = found

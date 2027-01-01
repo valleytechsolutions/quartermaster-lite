@@ -354,3 +354,15 @@ def test_the_connected_radio_rests_more_when_another_is_free(world, fleet):
     assert f._duty(f.radios["wlan0"]) == .6
     f.refresh([f.radios["wlan0"].adapter, world.plug("wlan1", 4)])
     assert f._duty(f.radios["wlan0"]) == .3 and f._duty(f.radios["wlan1"]) == 1.0
+
+
+def test_the_country_is_put_back_before_the_channels_are_read(world, fleet):
+    told = []
+    f = fleet(world.plug("wlan1", 4), keeper=SimpleNamespace(hold=lambda client, link: told.append(client) or True))
+    world.read_channels = lambda: told.append("channels")
+    f.start()
+    until(lambda: world.sweeps("wlan1") > 2)
+    assert told == [world, "channels"]
+    world.news.put((nl80211.REG_CHANGE, None))
+    until(lambda: len(told) == 4)
+    assert told[2:] == [world, "channels"]
