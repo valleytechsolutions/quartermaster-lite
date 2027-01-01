@@ -45,6 +45,7 @@ def main(argv=None):
                                   no_group="Run quartermaster-typix-setup-user, then log out and back in.")
     profile.install_serial_filter(hardware)
     cfg = config.load()
+    update_page.remember(cfg, config)
     if cfg.get("gps_source", "auto").startswith("/dev/") and profile.management_port(cfg["gps_source"], hardware):
         print("The Typix management port cannot be used as GPS. Select an external receiver.", file=sys.stderr)
         return 2

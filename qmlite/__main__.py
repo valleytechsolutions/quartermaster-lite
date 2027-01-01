@@ -51,8 +51,10 @@ def main(argv=None):
     desktop.configure()
     from quartermaster.system import config, power
     from qmlite import battery, preferences
+    from qmupdate import page as update_page
     battery.install(power)
     cfg = preferences.load()
+    update_page.remember(cfg, config)
     if cfg.get("gps_source") == "/dev/ttyS0":
         cfg["gps_source"] = "auto"  # A setting carried over from a Cardputer's Cap / Grove connector.
     with ExitStack() as cleanup:
@@ -114,7 +116,6 @@ def main(argv=None):
         settling.start()
         cleanup.callback(settling.cancel)
         app.run()
-    from qmupdate import page as update_page
     update_page.hand_over(app, sys.argv[1:] if argv is None else argv)
     if isinstance(getattr(app, "restart_for", None), str):
         restart(argv)

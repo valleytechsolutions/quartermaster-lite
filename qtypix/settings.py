@@ -11,22 +11,22 @@ from qtypix.shortcuts import ACTIONS, KEYS, SYMBOLS
 class TypixSettings(Settings):
     def __init__(self, app=None):
         super().__init__(diy=True, updates=False, waveshare=False, cardputer=False)
-        self.items[0:0] = [(None, "TYPIXDECK", None, ""), update_page.ROW,
+        self.items[0:0] = [(None, "TYPIXDECK", None, ""), update_page.ROW, update_page.WATCH,
                           ("typix_shortcuts", "Keyboard shortcuts", None,
                            "Assign six app shortcuts. Stock keyboard: Fn + 1–6. Hardware keys keep their functions."),
                           ("typix_health", "Device health & audio", None,
                            "Check the vendor audio driver, battery service and input requirements.")]
         # DIY's cap-only setting was hidden; Typix has supported USB receivers instead.
         entry = next(item for _, items in config.SECTIONS for item in items if item[0] == "lora")
-        self.items.insert(5, ("lora", "USB LoRa reception", entry[2],
+        self.items.insert(6, ("lora", "USB LoRa reception", entry[2],
                              "Listen with a supported Meshtastic or MeshCore USB receiver. No GPIO cap is used."))
         if app is not None:
             self.items = app.scan_items(self.items)
 
     @staticmethod
     def value(app, key):
-        if key == "check_updates":
-            return "v" + app.release
+        if key in ("check_updates", "update_watch"):
+            return update_page.value(app, key)
         return "Open" if key.startswith("typix_") else Settings.value(app, key)
 
     def handle(self, key, app):

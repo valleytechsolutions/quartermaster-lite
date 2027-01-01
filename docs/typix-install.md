@@ -46,10 +46,12 @@ the application.
 
 ## Later updates
 
-From 0.1.7 the app updates itself. Open **Settings → Check for updates**, read what is new and press
-**Install**. Quartermaster closes, downloads the package, checks it against the release's SHA-256, installs it
+From 0.1.7 the app updates itself. Press **Updates** under the menu on the left, or **Check for updates** on Home or in
+Settings. Read what is new and press **Install**. Quartermaster closes, downloads the package, checks it against the release's SHA-256, installs it
 and opens again. Drives, settings and keys stay. It needs an Internet connection and no running drive.
-0.1.6 and older cannot do this: install the newest version once with the commands above.
+From 0.1.8 the app also looks for a newer version by itself, 20 seconds after the start and then twice a day, and the
+button turns gold when there is one. Nothing is installed until you say so. **Settings → Look for updates → When I ask**
+switches this off. 0.1.6 and older cannot update themselves: install the newest version once with the commands above.
 
 ## First drive
 

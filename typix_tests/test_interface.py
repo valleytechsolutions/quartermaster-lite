@@ -165,7 +165,7 @@ def test_touch_settings_shortcuts_and_assignment(app):
     app.navigate("Settings")
     app.compose()
     target = next(box for box, name in app.lite.targets
-                  if name in app.lite.bindings and app.lite.bindings[name][1] == 2)
+                  if name in app.lite.bindings and app.lite.bindings[name][1] == 3)
     tap(app, target)
     assert isinstance(app.screen, ShortcutSettings)
     app.compose()

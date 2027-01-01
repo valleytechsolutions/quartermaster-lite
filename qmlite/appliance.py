@@ -49,12 +49,12 @@ class HandheldSettings(Settings):
                                                  "Q20 pointer modes, touch navigation and text editing."))
         if packaged:
             self.items = [item for item in self.items if item[0] != update_page.ROW[0]]
-            self.items.insert(1, update_page.ROW)
+            self.items[1:1] = [update_page.ROW, update_page.WATCH]
 
     @staticmethod
     def value(app, key):
-        if key == "check_updates":
-            return "v" + app.release
+        if key in ("check_updates", "update_watch"):
+            return update_page.value(app, key)
         if key == "adsb_source":
             return "HackRF (experimental)" if hackrf_aircraft.source(app.cfg) == "hackrf" else "Auto (RTL-SDR / system)"
         if key == "adsb_hackrf_serial":

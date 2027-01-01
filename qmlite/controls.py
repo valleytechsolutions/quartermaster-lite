@@ -7,6 +7,7 @@ from quartermaster.ui.screens import supported_alerts
 from quartermaster.ui.screens.dialogs import Confirm, Picker, TextInput
 from quartermaster.ui.recon_screens import AlertTypes, Categories
 from qmlite import editing, live
+from qmupdate import page as update_page
 
 NATIVE = (Confirm, TextInput, AlertTypes, Categories)
 
@@ -132,5 +133,9 @@ def actions(ui, app, screen):
             choices.append((name, label, ""))
     if screen.__class__.__name__ == "Home":
         choices = [("ESC", "Quit Quartermaster", "")]
+    updates = "UPDATES"
+    if getattr(app, "package", None) and not isinstance(screen, update_page.Updates):
+        choices.append((updates, update_page.words(app)[0], ""))
     if choices:
-        app.push(Picker("Actions", choices, on_select=lambda name: send(screen, app, name)))
+        app.push(Picker("Actions", choices,
+                        on_select=lambda name: app.open_updates() if name == updates else send(screen, app, name)))
