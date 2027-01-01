@@ -4,12 +4,13 @@ from quartermaster.ui.screens.settings import Settings
 
 from qmlite.utilities import TOOLS
 from qmlite import hackrf_aircraft
+from qmupdate import page as update_page
 
 
 class HandheldSettings(Settings):
     """Keep stock Settings intact outside of the dedicated session."""
 
-    def __init__(self, *, utilities=True, **kwargs):
+    def __init__(self, *, utilities=True, packaged=False, **kwargs):
         super().__init__(**kwargs)
         self.items = [(key, label, choices, help_line) for key, label, choices, help_line in self.items
                       if key not in ("gps_power", "top_port", "top_usb", "top_board", "top_board_status",
@@ -46,9 +47,14 @@ class HandheldSettings(Settings):
                                                 "Pair the Hackberry Bluetooth speaker, check output and preview sounds."))
         self.items.insert(5 if utilities else 3, ("cm5_controls", "Keyboard & touch", None,
                                                  "Q20 pointer modes, touch navigation and text editing."))
+        if packaged:
+            self.items = [item for item in self.items if item[0] != update_page.ROW[0]]
+            self.items.insert(1, update_page.ROW)
 
     @staticmethod
     def value(app, key):
+        if key == "check_updates":
+            return "v" + app.release
         if key == "adsb_source":
             return "HackRF (experimental)" if hackrf_aircraft.source(app.cfg) == "hackrf" else "Auto (RTL-SDR / system)"
         if key == "adsb_hackrf_serial":
@@ -65,6 +71,10 @@ class HandheldSettings(Settings):
 
     def handle(self, key, app):
         name = self.items[self.index][0]
+        if name == "check_updates" and app.package and key.name in ("ENTER", "SPACE", "LEFT", "RIGHT"):
+            if not key.repeat and key.name in ("ENTER", "SPACE"):
+                app.open_updates()
+            return True
         if name == "adsb_hackrf_serial" and key.name in ("ENTER", "SPACE", "LEFT", "RIGHT"):
             if key.repeat:
                 return True

@@ -39,6 +39,7 @@ def main(argv=None):
     from qtypix.render import TypixUI
     from qtypix.app import TypixApp
     from qtypix.shortcuts import Shortcuts
+    from qmupdate import page as update_page
 
     helper_client.PI_WORDS.update(missing="Typix radio helper missing. Install the Typix .deb package.",
                                   no_group="Run quartermaster-typix-setup-user, then log out and back in.")
@@ -83,6 +84,7 @@ def main(argv=None):
         for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
             signal.signal(sig, stop)
         app.run()
+    update_page.hand_over(app, sys.argv[1:] if argv is None else argv)
     return 0
 
 

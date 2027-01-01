@@ -11,6 +11,7 @@ import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import scan_service  # noqa: E402
+import update_service  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 CORE = ROOT / "vendor/Quartermaster-Typix"
@@ -25,7 +26,7 @@ def copy(source, destination, mode=0o644):
 def stage(destination):
     version = re.search(r'__version__ = "([0-9.]+)"', (ROOT / 'qtypix/__init__.py').read_text())[1]
     app = destination / "usr/lib/quartermaster-typix"
-    for source, relative in ((ROOT / "qtypix", "qtypix"), (ROOT / "qmlite", "qmlite"), (ROOT / "qmradio", "qmradio"), (CORE / "quartermaster", "vendor/Quartermaster-Typix/quartermaster")):
+    for source, relative in ((ROOT / "qtypix", "qtypix"), (ROOT / "qmlite", "qmlite"), (ROOT / "qmradio", "qmradio"), (ROOT / "qmupdate", "qmupdate"), (CORE / "quartermaster", "vendor/Quartermaster-Typix/quartermaster")):
         shutil.copytree(source, app / relative, ignore=shutil.ignore_patterns("__pycache__", "*.pyc", ".*"))
     for source, relative in ((ROOT / "LICENSE", "LICENSE"), (CORE / "LICENSE", "vendor/Quartermaster-Typix/LICENSE")):
         copy(source, app / relative)
@@ -56,6 +57,7 @@ def stage(destination):
         path.write_text(text, newline="\n")
     scan_service.write(destination / "usr/lib/systemd/system", "quartermaster-typix", "Quartermaster Typix",
                        "/usr/lib/quartermaster-typix", "quartermaster-typix-helper")
+    update_service.write(destination / "usr/lib/systemd/system", "quartermaster-typix", "Quartermaster Typix", "quartermaster-typix")
     control = destination / "DEBIAN"
     control.mkdir()
     for script in ("preinst", "postinst", "prerm", "postrm"):

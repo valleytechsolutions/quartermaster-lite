@@ -38,7 +38,17 @@ def test_each_package_ships_the_service_and_starts_it(tmp_path, builder, package
     assert user in postinst
     assert name + "-scan.socket" in postinst and name + "-scan.service" in postinst
     assert name + "-scan.socket" in prerm and name + "-scan.service" in prerm
-    assert "QM_SCAN_SOCKET=/run/%s/scan.sock" % name in (ROOT / scripts / "launcher").read_text()
+    launcher = (ROOT / scripts / "launcher").read_text()
+    assert "QM_SCAN_SOCKET=/run/%s/scan.sock" % name in launcher
+    # The update service: only a package has it, and an update must not restart the service that is installing it.
+    socket, service = ((units / (name + "-update." + kind)).read_text() for kind in ("socket", "service"))
+    assert "@" not in socket + service
+    assert "ListenStream=/run/%s/update.sock" % name in socket
+    assert "SocketGroup=quartermaster-radio" in socket and "SocketMode=0660" in socket
+    assert "ExecStart=/usr/bin/python3 -I -B /usr/lib/%s/qmupdate/service.py %s\n" % (package, package) in service
+    assert "QM_UPDATE_SOCKET=/run/%s/update.sock" % name in launcher
+    assert name + "-update.socket" in postinst and name + "-update.socket" in prerm
+    assert name + "-update.service" not in postinst and name + "-update.service" in prerm
 
 
 def test_the_service_gets_two_rights_and_no_more():

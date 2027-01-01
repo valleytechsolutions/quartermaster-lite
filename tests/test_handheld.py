@@ -276,3 +276,23 @@ def test_partial_dial_updates_stop_on_focus_loss_or_screen_change(panel, monkeyp
         assert len(partial) == count
     finally:
         device.close()
+
+
+def test_the_package_updates_itself_and_other_copies_only_ask(panel, monkeypatch):
+    from qmupdate.page import Updates
+    from quartermaster.ui.screens.about import Updates as Asks
+    app = panel
+    asked = []
+    monkeypatch.setattr(app, "find_update", lambda: asked.append("install"))
+    monkeypatch.setattr(app, "check_updates", lambda: asked.append("ask"))
+    for package, page in (("quartermaster-lite-desktop", Updates), (None, Asks)):
+        app.package, app.updates = package, lambda: ("latest", None, "")
+        app.open("Settings")
+        rows = [i for i, item in enumerate(app.screen.items) if item[0] == "check_updates"]
+        assert len(rows) == 1
+        app.screen.index = rows[0]
+        app.compose()
+        app.screen.handle(Key("ENTER"), app)
+        assert type(app.screen) is page
+        app.compose()
+    assert asked == ["install", "ask"]

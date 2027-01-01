@@ -4,30 +4,37 @@ from quartermaster.system import config
 from quartermaster.ui.screens.base import Screen
 from quartermaster.ui.screens.dialogs import Picker
 from quartermaster.ui.screens.settings import Settings
+from qmupdate import page as update_page
 from qtypix.shortcuts import ACTIONS, KEYS, SYMBOLS
 
 
 class TypixSettings(Settings):
     def __init__(self, app=None):
         super().__init__(diy=True, updates=False, waveshare=False, cardputer=False)
-        self.items[0:0] = [(None, "TYPIXDECK", None, ""),
+        self.items[0:0] = [(None, "TYPIXDECK", None, ""), update_page.ROW,
                           ("typix_shortcuts", "Keyboard shortcuts", None,
                            "Assign six app shortcuts. Stock keyboard: Fn + 1–6. Hardware keys keep their functions."),
                           ("typix_health", "Device health & audio", None,
                            "Check the vendor audio driver, battery service and input requirements.")]
         # DIY's cap-only setting was hidden; Typix has supported USB receivers instead.
         entry = next(item for _, items in config.SECTIONS for item in items if item[0] == "lora")
-        self.items.insert(4, ("lora", "USB LoRa reception", entry[2],
+        self.items.insert(5, ("lora", "USB LoRa reception", entry[2],
                              "Listen with a supported Meshtastic or MeshCore USB receiver. No GPIO cap is used."))
         if app is not None:
             self.items = app.scan_items(self.items)
 
     @staticmethod
     def value(app, key):
+        if key == "check_updates":
+            return "v" + app.release
         return "Open" if key.startswith("typix_") else Settings.value(app, key)
 
     def handle(self, key, app):
         name = self.items[self.index][0]
+        if name == "check_updates" and key.name in ("ENTER", "SPACE", "LEFT", "RIGHT"):
+            if not key.repeat and key.name in ("ENTER", "SPACE"):
+                app.open_updates()
+            return True
         if key == "ENTER" and name == "typix_shortcuts":
             app.push(ShortcutSettings())
             return True

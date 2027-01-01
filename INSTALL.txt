@@ -86,8 +86,10 @@ This desktop preview supplies no OS image. Actual HackberryPi/uConsole reception
 USB power, sustained CPU load and sensitivity still need physical acceptance.
 
 UPDATES AND REMOVAL
-Close Lite and install the newer .deb with apt. The package refuses upgrades
-while Lite is running. Its helper does not overwrite standalone Quartermaster.
+From 0.1.7, open Settings, Check for updates, then press Install. Lite closes,
+downloads the release, checks its SHA-256, installs it and opens again. Older
+versions: close Lite and install the newer .deb with apt once. The package refuses
+upgrades while Lite is running. Its helper does not overwrite standalone Quartermaster.
 Settings and data remain in:
 
    ${XDG_STATE_HOME:-$HOME/.local/state}/quartermaster-lite

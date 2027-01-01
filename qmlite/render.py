@@ -16,6 +16,8 @@ from quartermaster.ui.wifi_text import network_title
 from quartermaster.ui.screens.dialogs import Confirm, Picker, TextInput
 from quartermaster.ui.screens.settings import Settings
 from quartermaster.ui.screens.wardrive import SECURITY_COLOR, gps_wait
+from qmupdate import page as update_page
+from qmupdate.page import Updates
 
 SIZE = 720
 HEADER = 64
@@ -64,7 +66,8 @@ class LiteUI:
         """Whether this screen has a layout of its own here."""
         if isinstance(screen, screens.Home):
             return True
-        if isinstance(screen, (Settings, radio_screens.RadioMenu, homewifi.HomeWifi, screens.Hardware, Picker, audio.Speakers, keyboard.Controls) + controls.NATIVE):
+        if isinstance(screen, (Settings, radio_screens.RadioMenu, homewifi.HomeWifi, screens.Hardware, Picker, audio.Speakers, keyboard.Controls,
+                               Updates) + controls.NATIVE):
             return True
         if isinstance(screen, recon_screens.Recon):
             return True
@@ -592,6 +595,8 @@ class LiteUI:
                 audio.render(self, c, app, screen)
             elif isinstance(screen, keyboard.Controls):
                 keyboard.render(self, c)
+            elif isinstance(screen, Updates):
+                update_page.paint(self, c, app, screen, (22, 86, 698, 690))
             else:
                 self.drive_page(c, app, screen, app.drive.status())
             self.message(c, app, banners)

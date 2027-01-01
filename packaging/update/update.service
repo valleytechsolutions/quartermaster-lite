@@ -1,0 +1,14 @@
+[Unit]
+Description=@TITLE@ update service (installs the newest release after you confirm)
+Requires=@NAME@-update.socket
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 -I -B @LIB@/qmupdate/service.py @PACKAGE@
+# It runs apt, so it stays root. Stopping waits for a package that is half way.
+TimeoutStopSec=600
+KillMode=mixed
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+ProtectKernelLogs=yes

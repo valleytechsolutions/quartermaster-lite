@@ -9,9 +9,13 @@ from qtypix.render import Standby, TypixUI
 from qtypix.settings import TypixSettings
 from qmradio import drive as scan_drive
 from qmradio.app import ScanApp
+from qmupdate.page import UpdateApp
+import qtypix
 
 
-class TypixApp(ScanApp, core.App):
+class TypixApp(UpdateApp, ScanApp, core.App):
+    package, release = "quartermaster-typix", qtypix.__version__
+
     def __init__(self, *args, shortcuts, ui=None, **kwargs):
         hidpi.stretch(height=294)
         hidpi.sharp_icons(icons)
