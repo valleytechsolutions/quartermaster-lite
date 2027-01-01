@@ -32,18 +32,20 @@ def main(argv=None):
     from quartermaster.modes.engine import DEFAULT_ROOT
     from quartermaster.system.power import Rails
     from quartermaster.ui.app import HardwareWatch
-    from quartermaster.lora import radios, sx1262
+    from quartermaster.lora import sx1262
     from qmlite.desktop import Instance, AlreadyRunning
     from qmlite.touch import Gestures, open_input
     from qtypix.display import SdlDisplay
     from qtypix.render import TypixUI
     from qtypix.app import TypixApp
     from qtypix.shortcuts import Shortcuts
+    from qmrecord import options, pipe
     from qmupdate import page as update_page
 
     helper_client.PI_WORDS.update(missing="Typix radio helper missing. Install the Typix .deb package.",
                                   no_group="Run quartermaster-typix-setup-user, then log out and back in.")
     profile.install_serial_filter(hardware)
+    options.install()
     cfg = config.load()
     update_page.remember(cfg, config)
     if cfg.get("gps_source", "auto").startswith("/dev/") and profile.management_port(cfg["gps_source"], hardware):
@@ -77,7 +79,7 @@ def main(argv=None):
         app = TypixApp(display, keyboard, gps, cfg, root=DEFAULT_ROOT, splash=False, updates=None, ui=ui,
                        config_path=config.PATH, shortcuts=Shortcuts(Path(config.PATH).with_name("shortcuts.json")),
                        hw=HardwareWatch(gps_ports=gps_ports, battery_reader=profile.battery),
-                       cap=radios.Lora(sx1262.Cap(rails, cardputer=False), usb_supported=True))
+                       cap=pipe.Radios(sx1262.Cap(rails, cardputer=False), usb_supported=True))
 
         def stop(*_):
             app.running = False

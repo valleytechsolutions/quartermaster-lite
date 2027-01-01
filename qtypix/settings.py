@@ -19,7 +19,7 @@ class TypixSettings(Settings):
         # DIY's cap-only setting was hidden; Typix has supported USB receivers instead.
         entry = next(item for _, items in config.SECTIONS for item in items if item[0] == "lora")
         self.items.insert(6, ("lora", "USB LoRa reception", entry[2],
-                             "Listen with a supported Meshtastic or MeshCore USB receiver. No GPIO cap is used."))
+                             "Listen with a MeshStick, a MeshToad or a board with LoRaPipe. No GPIO cap is used."))
         if app is not None:
             self.items = app.scan_items(self.items)
 

@@ -38,6 +38,8 @@ The source also offers experimental [HackRF / PortaPack HRF aircraft reception](
 
 Version 0.1.8 shares every permitted channel between all Wi-Fi radios, keeps Bluetooth listening all the time, applies your country to Linux so that 6 GHz is scanned, and shows each band in its own color. [How scanning works](docs/wardriving.md) lists what was measured and what still needs a real drive.
 
+Aircraft and LoRa mesh nodes are saved for WDGWars and Wardrift in a wardrive and on their own screens, and LoRa boards with Kismet's LoRaPipe firmware work too. [Recording aircraft and LoRa](docs/recording.md) explains the files and settings.
+
 The preview packages retain the Preview 4 fixes and [Q20 controls](docs/q20-controls.md), cursor editing, keyboard focus, bounded pointer-event handling and desktop resizing, and add the optional HackRF receiver. Native layouts avoid drawing an unused shared frame first. The Debian package includes dependencies, a separate radio helper, profile-preserving upgrades/removal and duplicate-instance protection. Existing saved notification choices are retained; fresh Lite configurations enable all notification categories.
 
 The image's installed files and application were exercised in ARM64 emulation. Packaging, application import, screen rendering, controls and desktop installation passed automated checks. A native boot on the HackberryPi, its display, Q20 keyboard and trackpad, speaker, battery, radios and sustained wardriving still need physical acceptance. Reception and throughput on a HackberryPi have not been measured. Keep your current boot media while testing this preview.

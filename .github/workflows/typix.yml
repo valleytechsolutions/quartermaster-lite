@@ -36,7 +36,7 @@ jobs:
       - name: Install radio and audio tools used by platform tests
         run: sudo apt-get update && sudo apt-get install -y iw alsa-utils pipewire-bin ffmpeg
       - name: Lint Typix changes
-        run: python -m pyflakes qtypix qmradio qmupdate qmlite/live.py qmlite/render.py typix_tests tools/scan_service.py tools/update_service.py tools/test_update.py tools/build_typix.py tools/render_typix.py tools/benchmark_typix.py tools/test_package_coexistence.py
+        run: python -m pyflakes qtypix qmradio qmrecord qmupdate qmlite/live.py qmlite/render.py typix_tests tools/scan_service.py tools/update_service.py tools/test_update.py tools/build_typix.py tools/render_typix.py tools/benchmark_typix.py tools/test_package_coexistence.py
       - name: Platform, input, package and keyboard routing tests
         env:
           SDL_VIDEODRIVER: dummy

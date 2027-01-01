@@ -13,6 +13,7 @@ from qmlite.touch import LiteInput
 from qmlite.render import LiteUI
 from qmradio import drive as scan_drive
 from qmradio.app import ScanApp
+from qmrecord.app import RecordApp
 from qmupdate.page import UpdateApp
 import qmlite
 
@@ -35,7 +36,7 @@ def lite_about(about):
     about.About.render = render
 
 
-class LiteApp(UpdateApp, ScanApp, App):
+class LiteApp(UpdateApp, RecordApp, ScanApp, App):
     # Only the desktop package updates itself. The dedicated image updates as a whole.
     package = "quartermaster-lite-desktop" if os.environ.get("QMLITE_DESKTOP") == "1" else None
     release = qmlite.__version__

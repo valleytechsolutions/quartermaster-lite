@@ -9,11 +9,12 @@ from qtypix.render import Standby, TypixUI
 from qtypix.settings import TypixSettings
 from qmradio import drive as scan_drive
 from qmradio.app import ScanApp
+from qmrecord.app import RecordApp
 from qmupdate.page import UpdateApp
 import qtypix
 
 
-class TypixApp(UpdateApp, ScanApp, core.App):
+class TypixApp(UpdateApp, RecordApp, ScanApp, core.App):
     package, release = "quartermaster-typix", qtypix.__version__
 
     def __init__(self, *args, shortcuts, ui=None, **kwargs):
