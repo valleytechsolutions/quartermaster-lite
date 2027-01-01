@@ -22,7 +22,8 @@ data, not photographs or measurements from a physical TypixDeck.
 ![Typix hardware](images/typix-hardware.png)
 
 Green is 2.4 GHz, cyan 5 GHz, violet 6 GHz and blue Bluetooth. See
-[how scanning works](wardriving.md).
+[how scanning works](wardriving.md). Aircraft and LoRa files for WDGWars and Wardrift are explained in
+[recording aircraft and LoRa](recording.md).
 
 ### Alert cards
 

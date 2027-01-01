@@ -51,7 +51,9 @@ def main(argv=None):
     desktop.configure()
     from quartermaster.system import config, power
     from qmlite import battery, preferences
+    from qmrecord import options, pipe
     from qmupdate import page as update_page
+    options.install()
     battery.install(power)
     cfg = preferences.load()
     update_page.remember(cfg, config)
@@ -81,7 +83,7 @@ def main(argv=None):
             intro = Intro(display)
             cleanup.callback(intro.stop)
 
-        from quartermaster.lora import radios, sx1262
+        from quartermaster.lora import sx1262
         from quartermaster.system import faults, hardware
         from quartermaster.logbook import wigle
         from quartermaster.modes.engine import DEFAULT_ROOT
@@ -102,7 +104,7 @@ def main(argv=None):
         cleanup.callback(stopped.set)
         app = LiteApp(display, keyboard, gps, cfg, root=DEFAULT_ROOT, splash=not args.no_splash, intro=intro,
                       hw=HardwareWatch(gps_ports=gps_ports),
-                      cap=radios.Lora(sx1262.Cap(rails, cardputer=False), usb_supported=True),
+                      cap=pipe.Radios(sx1262.Cap(rails, cardputer=False), usb_supported=True),
                       updates=updates.check, lite=lite)
         wigle.prune_empty(app.logs_dir)
 

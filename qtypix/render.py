@@ -402,8 +402,8 @@ class TypixUI(LiteUI):
             c.text((LEFT + 112, y + 43), label, self.title, TEXT, width=360, anchor="lm")
             words, color = radio_screens.value(app, key)
             c.text((RIGHT - 62, y + 43), words, self.tiny, color, width=220, anchor="rm")
-            about = {"aircraft": "ADS-B aircraft around you. Needs an RTL-SDR or a HackRF.",
-                     "lora": "Meshtastic and MeshCore nodes. Needs a supported USB LoRa radio.",
+            about = {"aircraft": "ADS-B aircraft, saved for WDGWars and Wardrift. Needs an RTL-SDR.",
+                     "lora": "Mesh nodes, saved for WDGWars and Wardrift. Needs USB LoRa.",
                      "listen": "FM, air band and more. Needs an RTL-SDR.",
                      "stick": "Receiver details and a health check."}.get(key, detail)
             c.text((LEFT + 112, y + 82), about, self.tiny, MUTED, width=590, anchor="lm")

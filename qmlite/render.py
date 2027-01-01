@@ -689,7 +689,7 @@ class LiteUI:
         visible = 4
         screen.clamp(len(shown), visible)
         descriptions = {"aircraft": "ADS-B aircraft · RTL-SDR or selected HackRF receiver",
-                        "lora": "Meshtastic & MeshCore · supported USB LoRa radio",
+                        "lora": "Meshtastic & MeshCore · USB LoRa stick or LoRaPipe",
                         "listen": "Receive audio · compatible RTL-SDR USB receiver",
                         "stick": "Receiver details, availability and health check"}
         for offset, (key, label, icon, detail) in enumerate(shown[screen.top:screen.top + visible]):

@@ -21,7 +21,7 @@ class HandheldSettings(Settings):
                 choices = [(value, name) for value, name in choices if value != "/dev/ttyS0"]
                 help_line = "Auto finds a supported USB GPS receiver or uses gpsd."
             elif key == "lora":
-                help_line = "Auto uses a supported USB LoRa radio. MeshStick and MeshToad use the shared mesh listener."
+                help_line = "Auto uses a USB LoRa radio: a MeshStick, a MeshToad, or a board with LoRaPipe."
             elif key == "country":
                 help_line = "Choose where you are using the device. Sets the legal Wi-Fi and LoRa radio region."
                 if utilities:

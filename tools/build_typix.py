@@ -26,7 +26,7 @@ def copy(source, destination, mode=0o644):
 def stage(destination):
     version = re.search(r'__version__ = "([0-9.]+)"', (ROOT / 'qtypix/__init__.py').read_text())[1]
     app = destination / "usr/lib/quartermaster-typix"
-    for source, relative in ((ROOT / "qtypix", "qtypix"), (ROOT / "qmlite", "qmlite"), (ROOT / "qmradio", "qmradio"), (ROOT / "qmupdate", "qmupdate"), (CORE / "quartermaster", "vendor/Quartermaster-Typix/quartermaster")):
+    for source, relative in ((ROOT / "qtypix", "qtypix"), (ROOT / "qmlite", "qmlite"), (ROOT / "qmradio", "qmradio"), (ROOT / "qmrecord", "qmrecord"), (ROOT / "qmupdate", "qmupdate"), (CORE / "quartermaster", "vendor/Quartermaster-Typix/quartermaster")):
         shutil.copytree(source, app / relative, ignore=shutil.ignore_patterns("__pycache__", "*.pyc", ".*"))
     for source, relative in ((ROOT / "LICENSE", "LICENSE"), (CORE / "LICENSE", "vendor/Quartermaster-Typix/LICENSE")):
         copy(source, app / relative)
