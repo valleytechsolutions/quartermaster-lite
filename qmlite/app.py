@@ -9,6 +9,8 @@ from qmlite import aircraft_controls, appliance, audio, controls, editing, hackr
 from quartermaster.ui.screens.dialogs import Picker
 from qmlite.touch import LiteInput
 from qmlite.render import LiteUI
+from qmradio import drive as scan_drive
+from qmradio.app import ScanApp
 
 
 def lite_about(about):
@@ -29,7 +31,7 @@ def lite_about(about):
     about.About.render = render
 
 
-class LiteApp(App):
+class LiteApp(ScanApp, App):
     def __init__(self, *args, lite=None, **kwargs):
         # Quartermaster's screens are laid out on a taller canvas and drawn sharp at the HackberryPi's size.
         hidpi.stretch()
@@ -41,6 +43,7 @@ class LiteApp(App):
         self.lite = lite or LiteUI()
         self.audio = audio.Audio()
         self._audio_busy = False
+        scan_drive.install(qm_app)
         super().__init__(*args, **kwargs)
         aircraft_controls.install()
         for key in hackrf_aircraft.SETTINGS:
@@ -139,10 +142,15 @@ class LiteApp(App):
     def open(self, name):
         if name == "Settings":
             self.home()
-            self.push(appliance.HandheldSettings(utilities=self.utilities is not None,
-                                                updates=self.updates is not None))
+            page = appliance.HandheldSettings(utilities=self.utilities is not None, updates=self.updates is not None)
+            page.items = self.scan_items(page.items)
+            self.push(page)
             return
         return super().open(name)
+
+    def booted(self):
+        super().booted()
+        self.apply_country()
 
     def shutdown(self):
         self.audio.close()
@@ -163,13 +171,13 @@ class LiteApp(App):
                     import time
                     self.screen.started = time.monotonic()
             return self.lite.render(self, None, ())
-        if not self._region_offered and isinstance(self.screen, screens.Home) and self.utilities is not None:
-            from qmlite import region
+        if not self._region_offered and isinstance(self.screen, screens.Home) and not self.wardriving and (
+                self.utilities is not None or self.scan_problem == ""):
             self._region_offered = True
-            if region.HELPER.is_file() and not self.cfg.get("country_set"):
+            if not self.cfg.get("country_set"):
                 from quartermaster.system.config import COUNTRIES
                 self.push(Picker("Your radio country", [(code, label, "") for code, label in COUNTRIES if code != "01"],
-                                 self.cfg.get("country"), lambda code: self.change("country", code)))
+                                 self.suggested_country(), lambda code: self.change("country", code)))
         top = self.screen
         native_modal = isinstance(top, (Picker,) + controls.NATIVE)
         if self.lite.native(top, self) and (not isinstance(top, screens.Modal) or native_modal):

@@ -13,6 +13,9 @@ install -D -m 644 "$engine/packaging/quartermaster-radio.socket" /etc/systemd/sy
 install -D -m 644 "$engine/packaging/quartermaster-radio.service" /etc/systemd/system/quartermaster-radio.service
 install -D -m 644 "$engine/packaging/70-quartermaster.rules" /etc/udev/rules.d/70-quartermaster.rules
 systemctl --root=/ enable quartermaster-radio.socket
+python3 -B "$root/tools/scan_service.py" --folder /etc/systemd/system --name quartermaster-lite --title 'Quartermaster Lite' \
+    --lib "$root" --user quartermaster-lite-helper
+systemctl --root=/ enable quartermaster-lite-scan.socket
 install -d /etc/polkit-1/rules.d
 cat >/etc/polkit-1/rules.d/50-quartermaster-lite-network.rules <<'RULE'
 polkit.addRule(function(action, subject) {

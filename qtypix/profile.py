@@ -7,6 +7,7 @@ SIZE = (1024, 768)
 MANAGEMENT_USB = "303a:80c3"
 MANAGEMENT_LINK = Path("/dev/typixdeck-esp")
 RADIO_SOCKET = "/run/quartermaster-typix/radio.sock"
+SCAN_SOCKET = "/run/quartermaster-typix/scan.sock"
 
 
 def configure():
@@ -23,6 +24,7 @@ def configure():
         raise ValueError("XDG_STATE_HOME must be absolute")
     root = state / "quartermaster-typix"
     os.environ.setdefault("QM_RADIO_SOCKET", RADIO_SOCKET)
+    os.environ.setdefault("QM_SCAN_SOCKET", SCAN_SOCKET)
     for key, relative in (("CONFIG", "config.json"), ("ACCOUNTS", "accounts.json"),
                           ("LORA_IDENTITY", "lora-identity.json"), ("HOME", "data")):
         os.environ.setdefault("QUARTERMASTER_" + key, str(root / relative))

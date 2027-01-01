@@ -6,6 +6,10 @@ test "$(id -u typix-test)" -ge 1000
 test -f /.dockerenv || test -f /run/quartermaster-disposable-test || {
     echo 'Requires a disposable container or explicitly marked disposable VM.' >&2; exit 1;
 }
+# The scan service: installed, complete, and only ever started by systemd.
+for unit in socket service; do test -f "/usr/lib/systemd/system/quartermaster-typix-scan.$unit"; done
+status=0; /usr/bin/python3 -I -B /usr/lib/quartermaster-typix/qmradio/helper.py || status=$?
+test "$status" = 2
 package=$(find "$PWD/build" -maxdepth 1 -name 'quartermaster-typix_*_all.deb' -print -quit)
 ffmpeg -nostdin -v error -f lavfi -i 'sine=frequency=440:duration=0.2' -y /tmp/typix-test.mp3
 python3 -I - <<'PY'
@@ -103,4 +107,5 @@ apt-get remove -y quartermaster-typix
 test "$before" = "$(sha256sum "$profile/config.json" "$profile/shortcuts.json" "$profile/data/example.csv")"
 test ! -f /usr/bin/quartermaster-typix
 test ! -f /usr/lib/systemd/system/quartermaster-typix-radio.socket
+test ! -f /usr/lib/systemd/system/quartermaster-typix-scan.socket
 echo 'Typix startup, upgrade and removal preserved the profile and logs.'

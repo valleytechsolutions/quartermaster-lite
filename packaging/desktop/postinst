@@ -29,8 +29,8 @@ if not (0 < account.pw_uid < 1000
 PY
     if [ -d /run/systemd/system ]; then
         systemctl daemon-reload
-        systemctl enable --now quartermaster-lite-radio.socket
-        systemctl try-restart quartermaster-lite-radio.service
+        systemctl enable --now quartermaster-lite-radio.socket quartermaster-lite-scan.socket
+        systemctl try-restart quartermaster-lite-radio.service quartermaster-lite-scan.service
     fi
     if command -v udevadm >/dev/null; then udevadm control --reload-rules || true; fi
     echo 'Next: sudo quartermaster-lite-setup-user "$USER", then log out and back in.'

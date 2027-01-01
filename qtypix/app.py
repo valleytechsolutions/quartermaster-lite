@@ -7,9 +7,11 @@ from quartermaster.ui import app as core, icons, screens
 from quartermaster.ui.screens.dialogs import Picker
 from qtypix.render import Standby, TypixUI
 from qtypix.settings import TypixSettings
+from qmradio import drive as scan_drive
+from qmradio.app import ScanApp
 
 
-class TypixApp(core.App):
+class TypixApp(ScanApp, core.App):
     def __init__(self, *args, shortcuts, ui=None, **kwargs):
         hidpi.stretch(height=294)
         hidpi.sharp_icons(icons)
@@ -17,6 +19,7 @@ class TypixApp(core.App):
         self.lite = ui or TypixUI()
         self.shortcuts = shortcuts
         self.utilities = None
+        scan_drive.install(core)
         super().__init__(*args, **kwargs)
         from qtypix.audio import install
         install(self.player)
@@ -42,9 +45,15 @@ class TypixApp(core.App):
             self.push(Standby())
         elif name == "Settings":
             self.home()
-            self.push(TypixSettings())
+            self.push(TypixSettings(self))
         else:
             return super().open(name)
+
+    def change(self, key, value):
+        if key == "country" and (self.wardriving or self.recon_running):
+            self.toast("Stop collecting before changing the radio country.")
+            return
+        super().change(key, value)
 
     def compose(self):
         screen = self.screen
@@ -81,8 +90,10 @@ class TypixApp(core.App):
 
     def booted(self):
         super().booted()
-        # Country selection remains explicit; no US default is silently applied to a new setup.
+        # Linux keeps 6 GHz off until it knows the country. Until one is chosen the time zone answers, and the picker
+        # starts on that answer, so nothing is decided without being shown.
+        self.apply_country()
         if not self.cfg.get("country_set") and not self.wardriving:
             from quartermaster.system.config import COUNTRIES
             self.push(Picker("Your radio country", [(key, label, "") for key, label in COUNTRIES if key != "01"],
-                             self.cfg.get("country"), lambda value: self.change("country", value)))
+                             self.suggested_country(), lambda value: self.change("country", value)))

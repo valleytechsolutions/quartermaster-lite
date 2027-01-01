@@ -1,0 +1,31 @@
+[Unit]
+Description=@TITLE@ scan service (Wi-Fi and Bluetooth listening)
+Requires=@NAME@-scan.socket
+
+[Service]
+Type=simple
+DynamicUser=yes
+User=@USER@
+Group=@USER@
+ExecStart=/usr/bin/python3 -I -B @LIB@/qmradio/helper.py
+AmbientCapabilities=CAP_NET_ADMIN CAP_NET_RAW
+CapabilityBoundingSet=CAP_NET_ADMIN CAP_NET_RAW
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+RestrictAddressFamilies=AF_UNIX AF_NETLINK AF_INET AF_BLUETOOTH
+IPAddressDeny=any
