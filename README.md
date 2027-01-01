@@ -1,8 +1,8 @@
 # Quartermaster Lite
 
-**[Quartermaster Typix 0.1.8 preview](https://github.com/valleytechsolutions/quartermaster-lite/releases/tag/v0.1.8-typix-preview.1)**
+**[Quartermaster Typix 0.1.9 preview](https://github.com/valleytechsolutions/quartermaster-lite/releases/tag/v0.1.9-typix-preview.1)**
 is available for the standard TypixDeck with a 1024 × 768 interface, animated alert
-cards, USB speaker playback and the Quartermaster 1.5.19 collection core. Version 0.1.8 has
+cards, USB speaker playback and the Quartermaster 1.5.19 collection core. Version 0.1.9 has
 a new [scanner for 2.4, 5 and 6 GHz](docs/wardriving.md) and a new interface, both tested with
 simulated radios and displays so far. The 0.1.5 preview was checked on a TypixDeck CM4.
 See the [installation guide and animated gallery](docs/typixdeck.md) for hardware
@@ -19,9 +19,9 @@ The Home screen has eight shortcuts. Tap one to open it; tap **Back** at the upp
 
 | Hardware | Package | Installation |
 | --- | --- | --- |
-| Standard TypixDeck with working manufacturer OS | [Typix 0.1.8 preview](https://github.com/valleytechsolutions/quartermaster-lite/releases/tag/v0.1.8-typix-preview.1) | [Typix installation and gallery](docs/typixdeck.md) |
+| Standard TypixDeck with working manufacturer OS | [Typix 0.1.9 preview](https://github.com/valleytechsolutions/quartermaster-lite/releases/tag/v0.1.9-typix-preview.1) | [Typix installation and gallery](docs/typixdeck.md) |
 | HackberryPi CM5 Lite with Q20 Classic and a spare microSD card | [Published releases](https://github.com/valleytechsolutions/quartermaster-lite/releases) | [Dedicated image instructions](docs/cm5.md) |
-| HackberryPi CM5 with a working Debian, Raspberry Pi OS or Kali desktop | [0.1.8 preview](https://github.com/valleytechsolutions/quartermaster-lite/releases/tag/v0.1.8-desktop-preview.1) | [Desktop .deb installation](docs/desktop.md) |
+| HackberryPi CM5 with a working Debian, Raspberry Pi OS or Kali desktop | [0.1.9 preview](https://github.com/valleytechsolutions/quartermaster-lite/releases/tag/v0.1.9-desktop-preview.1) | [Desktop .deb installation](docs/desktop.md) |
 | ClockworkPi uConsole CM4 with a working 64-bit desktop | Same desktop package | [Install on uConsole](docs/uconsole.md) |
 
 The Hackberry image is configured to boot into Quartermaster Lite and includes a local Terminal and Chromium in Settings. The desktop package adds an application menu entry and optional desktop shortcut without replacing the operating system. **The Hackberry image is specific to the CM5; do not flash it to a uConsole.**
@@ -36,7 +36,7 @@ The source also offers experimental [HackRF / PortaPack HRF aircraft reception](
 
 ## Preview status
 
-Version 0.1.8 shares every permitted channel between all Wi-Fi radios, keeps Bluetooth listening all the time, applies your country to Linux so that 6 GHz is scanned, and shows each band in its own color. [How scanning works](docs/wardriving.md) lists what was measured and what still needs a real drive.
+Version 0.1.9 shares every permitted channel between all Wi-Fi radios, keeps Bluetooth listening all the time, applies your country to Linux so that 6 GHz is scanned, and shows each band in its own color. [How scanning works](docs/wardriving.md) lists what was measured and what still needs a real drive.
 
 Aircraft and LoRa mesh nodes are saved for WDGWars and Wardrift in a wardrive and on their own screens, and LoRa boards with Kismet's LoRaPipe firmware work too. [Recording aircraft and LoRa](docs/recording.md) explains the files and settings.
 

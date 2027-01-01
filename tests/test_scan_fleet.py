@@ -409,3 +409,11 @@ def test_only_access_points_nobody_has_heard_are_looked_for(world, fleet):
     f = fleet(world.plug("wlan1", 4))
     f.known["AA"] = 1.0
     assert f._unmet({(5975, "AA"), (5975, "BB"), (5975, "CC"), (6055, "AA"), (6135, "")}) == {5975: 2, 6135: 1}
+
+
+def test_a_built_in_radio_is_taken_for_the_weaker_one_until_measured(world, fleet):
+    f = fleet(world.plug("wlan0", 1, external=False), world.plug("wlan1", 2))
+    f.start()
+    until(lambda: len(f.conductor.radios) == 2)
+    assert f.conductor.radios["wlan0"].ears < f.conductor.radios["wlan1"].ears == 1
+    assert set(f.survey()["radios"]["wlan0"]) >= {"ears", "freqs"}

@@ -10,6 +10,10 @@ those have driven out of earshot again. The first number starts from where acces
 this drive within a minute. The second follows the speed. Whatever they say, no channel a radio may use waits longer
 than about MAX_AGE seconds.
 
+Radios do not hear alike. An adapter with an external aerial hears about twice the networks of a built-in radio, so a
+visit by the weaker one leaves a good part of them unheard. The best ears therefore take the popular channels, and a
+weaker radio takes what they come to too seldom. Who hears how well is measured during the drive.
+
 How many channels go into one slice is measured, not fixed. Some radios start a scan at once, others think for half a
 second first. A short slice suits the one and wastes most of the time of the other.
 
@@ -34,6 +38,9 @@ REACH = {"2.4": 1.0, "5": 0.7, "6": 0.5}         # and how the bands compare
 HINT_SECONDS = 10.0          # how long the word of a neighbour counts
 NAMED = 0.5                  # and the chance to hear an access point that one named
 SOON = 15.0                  # a channel nobody has heard yet waits this long at most for the busier ones
+ALIKE = 0.85                 # radios whose ears differ less than this share all channels evenly
+PAIR = 12.0                  # two visits within this time pass the same houses, so they tell whose ears are better
+SURE = 300                   # networks compared, from when on the older comparisons are forgotten
 COVERED = 4.0                # a channel something else is listening on is worth this many times less
 BUSY_LIMIT = 30.0            # a slice that was never reported back is given up after this long
 PSC6 = frozenset(range(5975, 7116, 80))
@@ -71,7 +78,7 @@ class Slice:
 
 class _Channel:
     __slots__ = ("freq", "last", "busy", "events", "exposure", "heard", "total", "visits", "hinted", "named", "cover", "born",
-                 "every")
+                 "every", "clear", "best", "turn", "by", "loud")
 
     def __init__(self, freq, now):
         self.freq, self.born, self.last, self.busy = freq, now, None, None
@@ -80,6 +87,9 @@ class _Channel:
         self.hinted = self.cover = -math.inf
         self.named = 0
         self.every = None
+        self.clear = None                  # like last, but a visit by weaker ears counts only in part
+        self.best = self.turn = None       # the last visit by the best ears, and the usual time between two of them
+        self.by, self.loud = None, 0       # the radio that came last, and how many networks it heard
 
 
 class _Cost:
@@ -131,6 +141,7 @@ class _Radio:
         self.current, self.last = None, ()
         self.slices = self.failures = 0
         self.rest_until = 0.0
+        self.ears, self.compared = 1.0, 0        # what it hears next to the best radio here, and how sure that is
 
 
 class Conductor:
@@ -143,14 +154,16 @@ class Conductor:
         self._weights = 1.0
 
     # Who is here
-    def set_radio(self, name, channels, duty=1.0, now=0.0):
+    def set_radio(self, name, channels, duty=1.0, now=0.0, ears=1.0):
         """Add a radio or change what it may do. channels: {MHz: {"passive": bool}}, as its driver and the country
-        allow right now. duty below 1 leaves the radio that share of the time to rest."""
+        allow right now. duty below 1 leaves the radio that share of the time to rest. ears is a first guess of how
+        many networks it hears next to an adapter with an external aerial; what counts later is measured."""
         allowed = {int(freq): bool((info or {}).get("passive")) for freq, info in channels.items()}
         with self.lock:
             radio = self.radios.get(name)
             if radio is None:
                 radio = self.radios[name] = _Radio(name)
+                radio.ears = ears
             if radio.channels != allowed:
                 radio.channels = allowed
                 radio.retry, radio.limit = {}, {}
@@ -214,22 +227,62 @@ class Conductor:
         guess = PRIOR_RATE * self.weight(channel.freq) / self._weights
         return (channel.events + guess * PRIOR_SECONDS) / (channel.exposure + PRIOR_SECONDS)
 
-    def _worth(self, channel, each, now):
+    def _share(self, radio, freq):
+        """How much this radio hears of what the best one for this channel hears. 1 for that one and any like it."""
+        best = max(other.ears for other in self.radios.values() if freq in other.channels)
+        return 1.0 if radio.ears >= best * ALIKE else radio.ears / best
+
+    def _worth(self, channel, each, now, share=1.0):
         """(comes first, what a second on this channel is worth now), in new networks.
 
         What waits there grows with the time since the last visit and levels off, as networks drive out of earshot.
-        The worth is what a visit now gains over keeping to the same rhythm: the index rule for work that never ends."""
+        The worth is what a visit now gains over keeping to the same rhythm: the index rule for work that never ends.
+        For weaker ears only that counts which would be out of earshot before the best ears come by again."""
         rate, stay = self._rate(channel), self._stays(channel.freq)
         if channel.cover > now:
             rate /= COVERED
         if channel.last is None:
             late, waits = now - channel.born > SOON, rate * stay
         else:
-            age = max(0.0, now - channel.last)
-            late, waits = age > self.max_age * 0.8, rate * (stay - (stay + age) * math.exp(-age / stay))
+            late = now - channel.last > self.max_age * 0.8
+            age = max(0.0, now - (channel.clear if share == 1.0 else channel.last))
+            waits = rate * (stay - (stay + age) * math.exp(-age / stay))
+        if share < 1.0:
+            turn = channel.turn or min(20.0, 30.0 / self.weight(channel.freq))
+            left = abs(turn - (now - (channel.born if channel.best is None else channel.best)))   # late: who knows when
+            waits *= share * min(1.0, left / stay) ** 3
         if now - channel.hinted < HINT_SECONDS and (channel.last is None or channel.last < channel.hinted):
-            waits += channel.named * NAMED
+            waits += channel.named * NAMED * share
         return late, waits / each
+
+    def _heard_by(self, radio, channel, loud, now):
+        """A visit has ended: what is left for the best ears, and how well this radio hears."""
+        share, stay = self._share(radio, channel.freq), self._stays(channel.freq)
+        if channel.last is not None and channel.by != radio.name and now - channel.last < PAIR:
+            self._compare(radio, self.radios.get(channel.by), loud, channel.loud)
+        if share == 1.0:
+            if channel.best is not None:
+                gap = now - channel.best
+                channel.turn = gap if channel.turn is None else channel.turn + 0.3 * (gap - channel.turn)
+            channel.best = channel.clear = now
+        else:
+            waited = 1.0 if channel.clear is None else 1 - math.exp(-(now - channel.clear) / stay)
+            channel.clear = now + stay * math.log(1 - (1 - share) * waited)
+        channel.by, channel.loud, channel.last = radio.name, loud, now
+
+    def _compare(self, one, other, mine, theirs):
+        """Two radios heard the same channel within moments. Whoever hears more networks has the better ears."""
+        both = mine + theirs
+        if other is None or not both:
+            return
+        for radio in (one, other):
+            radio.compared = min(SURE, radio.compared + both)
+        odd = mine / both - one.ears / (one.ears + other.ears)
+        step = math.exp(2 * both * odd / (20 + min(one.compared, other.compared)))
+        one.ears, other.ears = one.ears * step, other.ears / step
+        most = max(radio.ears for radio in self.radios.values())
+        for radio in self.radios.values():
+            radio.ears = max(0.05, radio.ears / most)
 
     # The work
     def next(self, name, now):
@@ -247,7 +300,7 @@ class Conductor:
                     continue
                 if freq in radio.retry and now < radio.retry[freq][0]:
                     continue
-                first, worth = self._worth(channel, radio.cost.each(passive), now)
+                first, worth = self._worth(channel, radio.cost.each(passive), now, self._share(radio, freq))
                 groups[band(freq) == "6"].append((first, worth, -freq, passive))
             best = max((row[1] for rows in groups.values() for row in rows), default=None)
             if best is None:
@@ -322,11 +375,13 @@ class Conductor:
                 found = new.get(freq, 0) * (0.25 if channel.last is None else 1.0)
                 channel.events = channel.events * fade + found
                 stay = self._stays(freq)
-                channel.exposure = channel.exposure * fade + stay * (1 - math.exp(-since / stay))
+                share = self._share(radio, freq)
+                gone = since if share < 1.0 or channel.clear is None else now - channel.clear
+                channel.exposure = channel.exposure * fade + share * stay * (1 - math.exp(-gone / stay))
                 channel.heard = heard.get(freq, 0)
                 channel.total += new.get(freq, 0)
                 channel.visits += 1
-                channel.last = now
+                self._heard_by(radio, channel, heard.get(freq, 0), now)
             return True
 
     # What the screen shows
@@ -374,6 +429,7 @@ class Conductor:
                                "freqs": self._where(r, now),
                                "last": (self._parts(r.last) or [[]])[-1],      # where it was before it took a rest
                                "waiting": sorted(f for f, (at, _) in r.retry.items() if at > now),
+                               "ears": round(r.ears, 2),
                                "start_ms": round(r.cost.start * 1000),
                                "channel_ms": {"active": round(r.cost.active * 1000),
                                               "passive": round(r.cost.passive * 1000)}}
