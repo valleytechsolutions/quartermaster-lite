@@ -1,5 +1,7 @@
 """Quartermaster lifecycle with Lite's native layouts and a shared-screen fallback."""
 
+import os
+
 from PIL import Image
 
 from quartermaster.ui import app as qm_app, icons, screens
@@ -11,6 +13,8 @@ from qmlite.touch import LiteInput
 from qmlite.render import LiteUI
 from qmradio import drive as scan_drive
 from qmradio.app import ScanApp
+from qmupdate.page import UpdateApp
+import qmlite
 
 
 def lite_about(about):
@@ -31,7 +35,11 @@ def lite_about(about):
     about.About.render = render
 
 
-class LiteApp(ScanApp, App):
+class LiteApp(UpdateApp, ScanApp, App):
+    # Only the desktop package updates itself. The dedicated image updates as a whole.
+    package = "quartermaster-lite-desktop" if os.environ.get("QMLITE_DESKTOP") == "1" else None
+    release = qmlite.__version__
+
     def __init__(self, *args, lite=None, **kwargs):
         # Quartermaster's screens are laid out on a taller canvas and drawn sharp at the HackberryPi's size.
         hidpi.stretch()
@@ -142,7 +150,7 @@ class LiteApp(ScanApp, App):
     def open(self, name):
         if name == "Settings":
             self.home()
-            page = appliance.HandheldSettings(utilities=self.utilities is not None, updates=self.updates is not None)
+            page = appliance.HandheldSettings(utilities=self.utilities is not None, updates=self.updates is not None, packaged=bool(self.package))
             page.items = self.scan_items(page.items)
             self.push(page)
             return

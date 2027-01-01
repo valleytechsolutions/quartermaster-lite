@@ -173,6 +173,11 @@ those of the core.
 The app adds missing `/usr/sbin` and `/sbin` entries to its own command search path so
 installed radio tools can be found in a standard Debian desktop session. This does not
 change the user's system environment or regulatory restrictions.
+Updates come from a second service, `quartermaster-typix-update`. It runs as root only while a member of the
+`quartermaster-radio` group installs an update, and it accepts a version number and nothing else: no address, file
+or command. It looks the release up on GitHub itself, refuses an older version, a wrong package or a SHA-256 that
+differs from the release, waits until the app has closed, then hands the package to `apt`. Lite's desktop package
+has the same service under its own name. `tools/test_update.py` runs a whole update in a disposable container.
 The radio helper uses a dedicated, non-login `quartermaster-typix-helper` system
 account so Debian's D-Bus daemon can authenticate it. Its capability limits,
 filesystem restrictions and radio ownership checks remain in place. The package

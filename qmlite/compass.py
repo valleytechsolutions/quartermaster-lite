@@ -42,6 +42,19 @@ def masthead(c):
     return _rose(*(c.hue(ink) for ink in (BG, SURFACE, GOLD, TEXT, MUTED)))
 
 
+def dial(c, elapsed=None):
+    """The round chart alone, clear around it. With a time its rim glints, as on Home."""
+    cx, cy = CENTER
+    face = masthead(c).crop((cx - HALF, cy - HALF, cx + HALF + 1, cy + HALF + 1)).convert("RGB")
+    if elapsed is not None:
+        face = glint(face, c.hue(GOLD), elapsed)
+    face = face.convert("RGBA")
+    mask = Image.new("L", face.size)
+    ImageDraw.Draw(mask).ellipse((0, 0, face.width - 1, face.height - 1), fill=255)
+    face.putalpha(mask)
+    return face
+
+
 @lru_cache(maxsize=2)
 def _rose(bg, surface, gold, text, muted):
     """Rasterize the chart once per palette, off the frequent redraw path."""

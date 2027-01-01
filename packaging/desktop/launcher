@@ -11,5 +11,6 @@ export QUARTERMASTER_HOME="$profile/data"
 export QMLITE_DESKTOP=1
 export QM_RADIO_SOCKET=/run/quartermaster-lite/radio.sock
 export QM_SCAN_SOCKET=/run/quartermaster-lite/scan.sock
+export QM_UPDATE_SOCKET=/run/quartermaster-lite/update.sock
 cd /usr/lib/quartermaster-lite-desktop
 exec /usr/bin/python3 -B -m qmlite --display sdl "$@"

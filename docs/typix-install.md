@@ -44,6 +44,13 @@ to that local file. Check that installation finished and the version command
 succeeded. If apt reports a dependency or package error, resolve it before opening
 the application.
 
+## Later updates
+
+From 0.1.7 the app updates itself. Open **Settings → Check for updates**, read what is new and press
+**Install**. Quartermaster closes, downloads the package, checks it against the release's SHA-256, installs it
+and opens again. Drives, settings and keys stay. It needs an Internet connection and no running drive.
+0.1.6 and older cannot do this: install 0.1.7 once with the commands above.
+
 ## First drive
 
 1. Choose the actual radio country when prompted. Linux keeps 6 GHz off without it.

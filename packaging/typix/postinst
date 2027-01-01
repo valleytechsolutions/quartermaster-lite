@@ -29,7 +29,8 @@ if not (0 < account.pw_uid < 1000
 PY
     if [ -d /run/systemd/system ]; then
         systemctl daemon-reload
-        systemctl enable --now quartermaster-typix-radio.socket quartermaster-typix-scan.socket
+        systemctl enable --now quartermaster-typix-radio.socket quartermaster-typix-scan.socket quartermaster-typix-update.socket
+        # Not the update service: it may be the one running this.
         systemctl try-restart quartermaster-typix-radio.service quartermaster-typix-scan.service
     fi
     if command -v udevadm >/dev/null; then udevadm control --reload-rules || true; fi

@@ -1,6 +1,6 @@
 """TypixDeck's 4:3 interface. Collection state is read, never changed by drawing."""
 
-from PIL import Image, ImageDraw
+from PIL import Image
 from qmlite import compass, controls, home_icons, live
 from qmlite.render import LiteUI
 from quartermaster.ui import gfx, radio_screens, recon_screens, screens
@@ -14,6 +14,8 @@ from quartermaster.ui.screens.homewifi import HomeWifi
 from quartermaster.ui.screens.sounds import MySounds
 from qtypix.settings import ShortcutSettings, DeviceHealth
 from qtypix.shortcuts import KEYS, SYMBOLS
+from qmupdate import page as update_page
+from qmupdate.page import Updates
 from qmlite import alert_view
 
 WIDTH, HEIGHT = 1024, 768
@@ -50,7 +52,7 @@ class TypixUI(LiteUI):
     def native(self, screen, app):
         return isinstance(screen, (screens.Home, screens.Wardrive, recon_screens.Recon, Standby, Settings, Picker,
                                    screens.Hardware, radio_screens.RadioMenu, RadioAssignments, HomeWifi, MySounds,
-                                   ShortcutSettings, DeviceHealth)
+                                   ShortcutSettings, DeviceHealth, Updates)
                           + controls.NATIVE) and not getattr(screen, "lora_only", False)
 
     def button(self, c, box, label, action, selected=False, icon=None):
@@ -180,6 +182,9 @@ class TypixUI(LiteUI):
             self.shortcuts_page(c, app, screen)
         elif isinstance(screen, DeviceHealth):
             self.health_page(c, app, screen)
+        elif isinstance(screen, Updates):
+            self.heading(c, "Updates", "Quartermaster Typix from GitHub. Nothing is installed until you say so.")
+            update_page.paint(self, c, app, screen, (LEFT, 172, RIGHT, 728))
         elif isinstance(screen, screens.Hardware):
             self.hardware_page(c, app, screen)
         elif isinstance(screen, radio_screens.RadioMenu):
@@ -604,15 +609,8 @@ class TypixUI(LiteUI):
         c.text((WIDTH // 2, 108), "Q U A R T E R M A S T E R", self.monob, GOLD, anchor="mm")
         c.rect((192, 162, 832, 626), fill=SURFACE, outline=LINE, radius=22)
         c.text((WIDTH // 2, 201), "RECORDING ARCHIVE", self.mono, MUTED, anchor="mm")
-        size = 2 * compass.HALF + 1
-        cx, cy = compass.CENTER
-        dial = compass.masthead(c).crop((cx - compass.HALF, cy - compass.HALF,
-                                        cx + compass.HALF + 1, cy + compass.HALF + 1)).convert("RGBA")
-        mask = Image.new("L", dial.size)
-        ImageDraw.Draw(mask).ellipse((0, 0, size - 1, size - 1), fill=255)
-        dial.putalpha(mask)
         x, y = WIDTH // 2 - compass.HALF, 242
-        c.paste(dial, (x, y))
+        c.paste(compass.dial(c), (x, y))
         c.text((WIDTH // 2, 475), text, self.title, TEXT, width=580, anchor="mm")
         c.text((WIDTH // 2, 522), "Writing logs and releasing radios", self.small, MUTED, anchor="mm")
         c.line((368, 562, 656, 562), fill=LINE)

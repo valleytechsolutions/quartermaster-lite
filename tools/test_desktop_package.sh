@@ -6,9 +6,11 @@ test "$(id -u lite-test)" -ge 1000
 test -f /.dockerenv || test -f /run/quartermaster-disposable-test || {
     echo 'Requires a disposable container or explicitly marked disposable VM.' >&2; exit 1;
 }
-# The scan service: installed, complete, and only ever started by systemd.
-for unit in socket service; do test -f "/usr/lib/systemd/system/quartermaster-lite-scan.$unit"; done
+# The scan and update services: installed, complete, and only ever started by systemd.
+for unit in scan.socket scan.service update.socket update.service; do test -f "/usr/lib/systemd/system/quartermaster-lite-$unit"; done
 status=0; /usr/bin/python3 -I -B /usr/lib/quartermaster-lite-desktop/qmradio/helper.py || status=$?
+test "$status" = 2
+status=0; /usr/bin/python3 -I -B /usr/lib/quartermaster-lite-desktop/qmupdate/service.py quartermaster-lite-desktop || status=$?
 test "$status" = 2
 package=$(find "$PWD/build" -maxdepth 1 -name 'quartermaster-lite-desktop_*_all.deb' -print -quit)
 runuser -u lite-test -- env SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy \
@@ -70,6 +72,8 @@ assert not any(path.stat().st_mode & 0o022 for path in root.rglob('*') if path.i
 assert all(path.stat().st_uid == 0 for path in root.rglob('*') if path.is_dir())
 print('Upgrade removed stale bytecode and restored installed directory permissions.')
 PY
+python3 tools/test_update.py quartermaster-lite-desktop "$package" lite-test
+test "$before" = "$(sha256sum "$profile/config.json" "$profile/data/example.csv")"
 apt-get remove -y quartermaster-lite-desktop
 test "$before" = "$(sha256sum "$profile/config.json" "$profile/data/example.csv")"
 test ! -f /usr/bin/quartermaster-lite-desktop

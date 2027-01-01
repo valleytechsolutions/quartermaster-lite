@@ -114,6 +114,8 @@ def main(argv=None):
         settling.start()
         cleanup.callback(settling.cancel)
         app.run()
+    from qmupdate import page as update_page
+    update_page.hand_over(app, sys.argv[1:] if argv is None else argv)
     if isinstance(getattr(app, "restart_for", None), str):
         restart(argv)
     return 0
