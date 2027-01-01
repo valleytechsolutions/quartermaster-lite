@@ -6,6 +6,7 @@ from pathlib import Path
 import statistics
 import sys
 import tempfile
+import threading
 import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -51,6 +52,9 @@ def main():
                 results[label] = medians
         finally:
             app.shutdown()
+            for thread in threading.enumerate():     # the core still writes its name history for a moment
+                if thread is not threading.current_thread():
+                    thread.join(10)
     report = dict(kind="Synthetic UI process CPU; not a reception or physical hardware benchmark",
                   frames_per_path=args.frames, screens=results)
     text = json.dumps(report, indent=2)
