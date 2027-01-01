@@ -264,7 +264,20 @@ def test_status_is_what_the_screen_needs():
     s = c.status(1.0)
     assert set(s["bands"]) == {"2.4", "5", "6"} and s["bands"]["6"]["channels"] == 59
     assert s["bands"][piece.band]["networks"] == 2
-    assert s["radios"]["a"]["freqs"] == list(now.freqs)
+    assert s["radios"]["a"]["freqs"] == [f for f in now.freqs if band(f) == now.band]
+
+
+def test_the_screen_follows_a_radio_from_band_to_band():
+    c = Conductor()
+    c.set_radio("a", able([2412, 2437, 5180, 5200]))
+    c.hint(dict.fromkeys((2412, 2437, 5180, 5200), 50), 0.0)
+    piece = c.next("a", 0.0)
+    assert piece.freqs == (2412, 2437, 5180, 5200)
+    assert [c.status(now)["radios"]["a"]["freqs"] for now in (0.0, .25, .30, 9.0)] == \
+        [[2412, 2437]] * 2 + [[5180, 5200]] * 2
+    c.done(piece, .5)
+    found = c.status(.5)["radios"]["a"]
+    assert found["freqs"] == [] and found["last"] == [5180, 5200]
 
 
 def test_random_events_never_break_the_rule():

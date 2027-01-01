@@ -73,8 +73,7 @@ systemctl status quartermaster-lite-scan.socket      # HackberryPi and uConsole
 
 ## What was measured
 
-Nothing here is a measurement on a TypixDeck or on a real street. Both tables compare schedules under equal, simulated
-conditions.
+Nothing here is a drive on a real street. Both tables compare schedules under equal, simulated conditions.
 
 **Linux and its Wi-Fi code are real, the radios and the air are simulated.** A street with about 450 access points on the
 three bands, passed at about 30 mph in 45 seconds. The share of passed access points that were heard:
@@ -85,17 +84,21 @@ three bands, passed at about 30 mph in 45 seconds. The share of passed access po
 | Lite 0.1.5 | 52% | 59% |
 | Channel hopping, 5 channels a second | 46% | not measured |
 
-**Everything is simulated, and the time a radio needs to start a scan differs.** 0.1.6 and 0.1.7 always scanned for about
-three quarters of a second at a time. That suits a radio that starts at once and wastes most of the time of a radio
-that starts slowly. Four minutes at 30 mph, one tri-band radio, average of eight streets:
+**Everything is simulated, with the pace of real radios.** An ALFA tri-band adapter (MT7921AU) on a TypixDeck was timed
+with ordinary scans: 0.12 s to start one and 0.06 s for each channel on every band. Other adapters may need longer to start.
+0.1.6 and 0.1.7 always scanned for about three quarters of a second at a time, which wastes most of the time of an adapter
+that starts slowly. Four minutes at 30 mph, one tri-band radio:
 
-| Schedule | Starts in 0.08 s | 0.15 s | 0.35 s | 0.6 s |
-| --- | ---: | ---: | ---: | ---: |
-| Lite 0.1.8 | 84% | 86% | 81% | 74% |
-| Lite 0.1.7 | 82% | 83% | 72% | 28% |
-| Quartermaster 1.5.19 test build, Popular | 74% | 78% | 76% | 69% |
-| Kismet, one channel after another | 35% | 35% | 35% | 35% |
+| Schedule | MT7921AU as timed | Start 0.35 s, listening 0.11 s a channel | Start 0.6 s, 0.12 s |
+| --- | ---: | ---: | ---: |
+| Lite 0.1.8 | 88% | 81% | 74% |
+| Lite 0.1.7 | 86% | 72% | 28% |
+| Quartermaster 1.5.19 test build, Popular | 84% | 76% | 69% |
+| Kismet, one channel after another | 35% | 35% | 35% |
 
-With the built-in 2.4 and 5 GHz radio at work next to it, Lite 0.1.8 reaches 91%, 93%, 90% and 85%. A schedule on paper is
-not a drive: a fair comparison with Kismet or a CardputerZero needs the same receivers, antennas, route, time and GPS
-conditions, and has not been made yet.
+The difference is largest on 6 GHz. With the timed MT7921AU, Lite 0.1.8 hears 63% of the 6 GHz access points, 0.1.7 54% and
+the Popular schedule 37%.
+
+With the built-in 2.4 and 5 GHz radio at work next to it, Lite 0.1.8 reaches 93%, 90% and 85%. A schedule on paper is not a
+drive: a fair comparison with Kismet or a CardputerZero needs the same receivers, antennas, route, time and GPS conditions,
+and has not been made yet.

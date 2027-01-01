@@ -330,6 +330,26 @@ class Conductor:
             return True
 
     # What the screen shows
+    @staticmethod
+    def _parts(freqs):
+        """A slice by band: a radio is on one of them at a time."""
+        found = {}
+        for freq in freqs:
+            found.setdefault(band(freq), []).append(freq)
+        return list(found.values())
+
+    def _where(self, radio, now):
+        """The channels of the band a radio works on now, as far as its usual pace tells. Radios go up in frequency."""
+        if radio.current is None:
+            return []
+        parts = self._parts(radio.current.freqs)
+        left = now - radio.current.began - radio.cost.start
+        for part in parts[:-1]:
+            left -= sum(radio.cost.each(radio.channels.get(freq, True)) for freq in part)
+            if left < 0:
+                return part
+        return parts[-1]
+
     def status(self, now):
         """{"bands": {"2.4": {...}}, "channels": [...], "radios": {...}}. Ages are seconds since the last visit."""
         with self.lock:
@@ -351,8 +371,8 @@ class Conductor:
                                "networks": sum(r["total"] for r in mine),
                                "active": sorted({r["radio"] for r in mine if r["radio"]})}
             radios = {r.name: {"channels": len(r.channels), "slices": r.slices, "failures": r.failures,
-                               "freqs": list(r.current.freqs) if r.current else [],
-                               "last": list(r.last),          # where it was before it took a rest
+                               "freqs": self._where(r, now),
+                               "last": (self._parts(r.last) or [[]])[-1],      # where it was before it took a rest
                                "waiting": sorted(f for f, (at, _) in r.retry.items() if at > now),
                                "start_ms": round(r.cost.start * 1000),
                                "channel_ms": {"active": round(r.cost.active * 1000),
