@@ -19,6 +19,7 @@ from qmradio.conductor import Conductor, band as band_of_freq
 SYS_NET = Path("/sys/class/net")
 CONNECTED_DUTY = 0.6          # the radio that carries this device's own connection rests between slices
 SPARED_DUTY = 0.3             # and rests more when another radio is free to do the work
+BUILT_IN = 0.55               # of the networks an external aerial hears, a built-in one hears this many, until measured
 MOVING = 3.0                  # metres a second. From here on a link that is slow for a moment matters less than the street
 EARSHOT = 90.0                # metres of road along which a usual access point is heard
 PACE_EVERY = 2.0
@@ -253,7 +254,8 @@ class TurboFleet:
         with self.lock:
             if radio.gone.is_set():
                 return
-            self.conductor.set_radio(radio.interface, wanted, duty, self.clock())
+            self.conductor.set_radio(radio.interface, wanted, duty, self.clock(),
+                                     1.0 if radio.adapter.get("external") else BUILT_IN)
         if not wanted:
             radio.error = "Linux allows this radio no channels"
         elif radio.error.startswith("Linux allows"):

@@ -12,6 +12,11 @@ pinned Quartermaster core.
 - From 0.1.8 on, the app measures how long each radio needs to start a scan and to hear one channel. A radio that starts at
   once takes a few channels at a time. One that needs half a second first takes many, so that it does not spend its time
   on starting.
+- The adapter with the best ears gets the popular channels. An adapter with an external aerial hears about twice the
+  networks of a built-in radio, so from 0.1.9 on it visits channels 1, 6 and 11 and the busy part of 5 GHz, and all of
+  6 GHz if the built-in radio has none. The built-in radio takes the quieter channels, and a popular one only when the
+  adapter cannot be back in time. Who hears better is measured during the drive: two equal adapters share everything
+  evenly, and if the best one stops, the other takes over its channels within seconds.
 - The GPS speed sets the rhythm. On a fast road the busy channels come round sooner, because an access point is out of
   earshot after seconds. On foot, or at a red light, the rare channels get more time.
 - 6 GHz access points that a 2.4 or 5 GHz beacon names are looked for next, if no radio has heard them yet.
@@ -99,6 +104,18 @@ that starts slowly. Four minutes at 30 mph, one tri-band radio:
 The difference is largest on 6 GHz. With the timed MT7921AU, Lite 0.1.8 hears 63% of the 6 GHz access points, 0.1.7 54% and
 the Popular schedule 37%.
 
-With the built-in 2.4 and 5 GHz radio at work next to it, Lite 0.1.8 reaches 93%, 90% and 85%. A schedule on paper is not a
-drive: a fair comparison with Kismet or a CardputerZero needs the same receivers, antennas, route, time and GPS conditions,
-and has not been made yet.
+**The same with the built-in Wi-Fi at work too.** On a TypixDeck indoors the ALFA heard 15 to 18 networks where the
+built-in radio heard 8 to 10, so the built-in one is given 70% of the range here. It scans 60% of the time, as it does on
+the road while it carries the internet connection. The CardputerZero schedule has its own 2.4 GHz radio next to the same
+adapter:
+
+| Schedule | 30 mph | 56 mph | 6 GHz at 30 mph |
+| --- | ---: | ---: | ---: |
+| Lite 0.1.9, popular channels for the best ears | 89% | 80% | 67% |
+| Lite 0.1.8, every channel for every radio | 84% | 74% | 76% |
+| Quartermaster 1.5.19 test build, Popular | 84% | 73% | 37% |
+
+In 0.1.8 the built-in radio took most visits to the popular channels, and what it did not hear there was lost.
+
+A schedule on paper is not a drive: a fair comparison with Kismet or a CardputerZero needs the same receivers, antennas,
+route, time and GPS conditions, and has not been made yet.

@@ -4,7 +4,7 @@ import random
 
 import pytest
 
-from qmradio.conductor import MAX_AGE, MAX_SLICE, SLICE_SECONDS, Conductor, band, usual
+from qmradio.conductor import BUSY_LIMIT, MAX_AGE, MAX_SLICE, SLICE_SECONDS, Conductor, band, usual
 
 G2 = [2412 + 5 * n for n in range(11)]
 G5 = [5180, 5200, 5220, 5240, 5745, 5765, 5785, 5805, 5825]
@@ -18,26 +18,33 @@ def able(freqs):
     return {f: {"passive": f in SILENT} for f in freqs}
 
 
-def drive(conductor, radios, seconds, *, yields=lambda f: 0, fails=lambda name, f: False, check=None):
+def drive(conductor, radios, seconds, *, yields=lambda f: 0, fails=lambda name, f: False, check=None, ears=None,
+          heard=lambda name, f: 0, stuck=lambda name, now: False, who=None):
     """Runs the radios on a made-up clock. Returns when each channel was visited."""
     for name, freqs in radios.items():
-        conductor.set_radio(name, able(freqs))
+        conductor.set_radio(name, able(freqs), ears=(ears or {}).get(name, 1.0))
     free, pending, visits = dict.fromkeys(radios, 0.0), {}, {}
     while min(free.values()) < seconds:
         name = min(free, key=free.get)
         now = free[name]
+        if stuck(name, now):
+            free[name] = now + 1
+            continue
         if name in pending:
             piece = pending.pop(name)
             bad = any(fails(name, f) for f in piece.freqs)
-            conductor.done(piece, now, ok=not bad, new={f: yields(f) for f in piece.freqs})
+            conductor.done(piece, now, ok=not bad, new={f: yields(f) for f in piece.freqs},
+                           heard={f: heard(name, f) for f in piece.freqs})
             if not bad:
                 for f in piece.freqs:
                     visits.setdefault(f, []).append(now)
+                    if who is not None:
+                        who.append((now, name, f))
         piece = conductor.next(name, now)
         if piece is None:
             free[name] = now + 0.1
             continue
-        busy = [f for other in pending.values() for f in other.freqs]
+        busy = [f for other in pending.values() if now - other.began < BUSY_LIMIT for f in other.freqs]
         assert not set(busy) & set(piece.freqs), "two radios on one channel"
         if check:
             check(piece)
@@ -352,3 +359,74 @@ def test_the_last_slice_stays_known_while_a_radio_rests():
     assert c.next("a", 1.5) is None
     radio = c.status(1.5)["radios"]["a"]
     assert radio["freqs"] == [] and radio["last"] == list(piece.freqs)
+
+
+POPULAR = [2412, 2437, 2462, 5180, 5745]
+NEAR = G2 + G5 + DFS
+
+
+def loud(strength):
+    """How many networks a radio hears on a channel, by how well it hears."""
+    return lambda name, f: round(strength[name] * (12 if f in POPULAR else 4 if f in NEAR else 1))
+
+
+def share(who, name, freqs, since=0):
+    visits = [radio for at, radio, f in who if f in freqs and at >= since]
+    return visits.count(name) / len(visits)
+
+
+@pytest.mark.parametrize("pace, most", [(3.6, .7), (7, .8), (60, .8)])      # on a fast road they need some help
+def test_the_best_ears_get_the_popular_channels(pace, most):
+    c, who = Conductor(), []
+    c.pace(pace)
+    visits = drive(c, {"built-in": NEAR, "usb": ALL}, 240, ears={"built-in": .55}, who=who,
+                   heard=loud({"built-in": .5, "usb": 1}))
+    assert share(who, "usb", POPULAR) > most and share(who, "built-in", [f for f in NEAR if f not in POPULAR]) > .3
+    assert set(visits) == set(ALL) and worst_gap(visits, ALL, 240) < MAX_AGE * 1.15
+    assert worst_gap(visits, POPULAR, 240) < 8
+
+
+def test_radios_that_hear_alike_share_the_popular_channels():
+    c, who = Conductor(), []
+    c.pace(7)
+    drive(c, {"built-in": NEAR, "usb": ALL}, 240, ears={"built-in": .55}, who=who, heard=loud({"built-in": 1, "usb": 1}))
+    assert share(who, "built-in", POPULAR, 60) > .4
+    assert c.status(240)["radios"]["built-in"]["ears"] > .85
+
+
+def test_who_hears_better_is_measured_not_believed():
+    c, who = Conductor(), []
+    c.pace(7)
+    drive(c, {"built-in": NEAR, "usb": ALL}, 240, ears={"built-in": .55}, who=who,
+          heard=loud({"built-in": 1, "usb": .3}))
+    assert share(who, "built-in", POPULAR, 120) > .7
+    assert c.status(240)["radios"]["usb"]["ears"] < .6
+
+
+def test_when_the_best_ears_hang_another_radio_takes_over():
+    c, who = Conductor(), []
+    c.pace(7)
+    drive(c, {"built-in": NEAR, "usb": ALL}, 120, ears={"built-in": .55}, who=who,
+          heard=loud({"built-in": .5, "usb": 1}), stuck=lambda name, now: name == "usb" and now > 60)
+    times = {f: [at for at, _, seen in who if seen == f and at > 62] for f in POPULAR}
+    # Whatever the stuck radio still holds comes back after BUSY_LIMIT.
+    assert all(len(found) >= 5 for found in times.values())
+    assert max(b - a for found in times.values() for a, b in zip(found, found[1:])) < 20
+
+
+def test_a_weak_radio_leaves_work_for_a_good_one():
+    c = Conductor()
+    for name, ears in (("weak", .5), ("good", 1)):
+        c.set_radio(name, able([2437]), ears=ears)
+    channel = c.channels[2437]
+    for name, left in (("good", 0), ("weak", 5)):
+        c.done(c.next(name, 100), 100.1)
+        late, worth = c._worth(channel, 1, 100.1)
+        assert (worth > 0) is bool(left)
+        channel.clear = channel.last = channel.best = None
+
+
+def test_a_lone_radio_is_the_best_there_is():
+    plain, weak = Conductor(), Conductor()
+    same = [drive(c, {"a": NEAR}, 60, ears={"a": ears}) for c, ears in ((plain, 1), (weak, .55))]
+    assert same[0] == same[1]
