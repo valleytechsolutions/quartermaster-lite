@@ -154,7 +154,7 @@ def test_elements_of_a_beacon():
     assert net["ssid"] == "Café" and not net["hidden"] and net["wps"]
     assert net["rsn"] == {"pairwise": ["CCMP"], "auth": ["PSK", "SAE"]}
     assert net["wpa"] == {"pairwise": ["TKIP"], "auth": ["PSK"]}
-    assert near == {6135} and channel == 6
+    assert near == {(6135, "")} and channel == 6
 
 
 @pytest.mark.parametrize("name", [b"", b"\0" * 8])
@@ -182,12 +182,16 @@ def test_cut_or_random_elements_do_not_raise():
 
 
 def test_neighbours_are_the_6_ghz_ones():
-    assert nl80211.neighbours(report(131, 1)) == {5955}
-    assert nl80211.neighbours(report(136, 2)) == {5935}
+    assert nl80211.neighbours(report(131, 1)) == {(5955, "")}
+    assert nl80211.neighbours(report(136, 2)) == {(5935, "")}
     assert nl80211.neighbours(report(81, 6)) == set()
     assert nl80211.neighbours(report(131, 255)) == set()
-    assert nl80211.neighbours(report(115, 36, count=3, size=13) + report(134, 233, count=2, size=9)) == {7115}
-    assert nl80211.neighbours(report(131, 5) + report(131, 9)[:3]) == {5975}
+    assert nl80211.neighbours(report(115, 36, count=3, size=13) + report(134, 233, count=2, size=9)) == \
+        {(7115, "FF:FF:FF:FF:FF:FF")}
+    assert nl80211.neighbours(report(131, 5) + report(131, 9)[:3]) == {(5975, "")}
+    two = struct.pack("<HBB", 1 << 4 | 13 << 8, 131, 37) + b"".join(
+        b"\0" + bytes((2, 0, 0, 0, 0, n)) + b"\1\2\3\4\0\0" for n in (1, 2))
+    assert nl80211.neighbours(two) == {(6135, "02:00:00:00:00:01"), (6135, "02:00:00:00:00:02")}
 
 
 def test_heard_skips_what_is_older_than_the_scan():
@@ -204,7 +208,7 @@ def test_heard_reads_a_network_and_where_it_points():
     net, = found
     assert (net["bssid"], net["frequency"], net["rssi"]) == ("AA:BB:CC:00:11:22", 5180, -61.0)
     assert net["privacy"] and not net["ibss"] and net["ssid"] == "Café"
-    assert near == {6135, 5975}
+    assert near == {(6135, ""), (5975, "")}
 
 
 def test_heard_leaves_out_an_entry_without_an_address_or_cut_short():

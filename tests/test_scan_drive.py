@@ -57,6 +57,8 @@ def test_with_the_service_the_turbo_classes_are_used(make, linux):
     assert mine.turbo and mine.turbo_reason == "" and linux == ["country", "link closed", "forget"]
     fleet = mine.fleet_class([], None, 0.0)
     assert isinstance(fleet, TurboFleet) and fleet.client is client and fleet.finish is drive.finish
+    mine.gps = SimpleNamespace(snapshot=lambda: {"valid": True, "speed": 12.5})
+    assert fleet.speed() == 12.5
     assert isinstance(mine.ble, TurboBluetooth) and not mine._own_ble and callable(mine.ble.fallback)
     mine.fleet = fleet
     found = mine.survey()
@@ -154,7 +156,8 @@ ALFA = {"interface": "wlan1", "phy": "phy1", "driver": "mt7921u", "external": Tr
 SECOND = dict(ALFA, interface="wlan2", phy="phy2")
 DUAL = dict(ALFA, interface="wlan3", phy="phy3", bands=["2.4", "5"])
 LISTEN = [{"deep_scan": True}, {"deep_scan": True, "deep_scan_all": "usb"}, {"deep_scan": "debug"},
-          {"deep_scan": True, "deep_scan_adapter": "wlan1"}, {"deep_scan": "debug", "deep_scan_all": "usb"}]
+          {"deep_scan": True, "deep_scan_adapter": "wlan1"}, {"deep_scan": "debug", "deep_scan_all": "usb"},
+          {"deep_scan": True, "deep_scan_all": "usb", "deep_scan_adapter": "wlan1"}]
 
 
 def planned(deep_class, cfg, adapters):

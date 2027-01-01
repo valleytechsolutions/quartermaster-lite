@@ -132,7 +132,7 @@ class Turbo:
             self.deep_class = SpareDeepScan
         bands = engine.BANDS.get(self.cfg.get("wifi_bands", "all"))
         self.fleet_class = partial(TurboFleet, client=client, connect=self.connect, bands=bands, finish=finish,
-                                   keeper=keeper)
+                                   keeper=keeper, speed=lambda: self.gps.snapshot().get("speed"))
         if self.cfg.get("ble", True) and self._engine_ble:
             active = lambda: not self._stop.is_set()  # noqa: E731
             self._own_ble = False

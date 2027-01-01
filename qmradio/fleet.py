@@ -19,6 +19,9 @@ from qmradio.conductor import Conductor, band as band_of_freq
 SYS_NET = Path("/sys/class/net")
 CONNECTED_DUTY = 0.6          # the radio that carries this device's own connection rests between slices
 SPARED_DUTY = 0.3             # and rests more when another radio is free to do the work
+MOVING = 3.0                  # metres a second. From here on a link that is slow for a moment matters less than the street
+EARSHOT = 90.0                # metres of road along which a usual access point is heard
+PACE_EVERY = 2.0
 RECONNECT = 20.0              # seconds a radio that lost its connection is left alone to find it again
 MAX_WAIT = 12.0
 GIVE_UP = 3                   # slices without an answer before the status says so
@@ -129,7 +132,7 @@ def same(one, other):
 
 class TurboFleet:
     def __init__(self, adapters, sink, interval=0.0, client=None, connect=None, bands=None, events=None, link=nl80211.Netlink,
-                 finish=None, conductor=None, keeper=None, sys_net=SYS_NET, clock=time.monotonic):
+                 finish=None, conductor=None, keeper=None, speed=None, sys_net=SYS_NET, clock=time.monotonic):
         self.adapters, self.sink, self.interval, self.client = list(adapters), sink, interval, client
         self.bands = frozenset(bands) if bands else None
         self.link, self.sys_net, self.clock = link, sys_net, clock
@@ -137,6 +140,7 @@ class TurboFleet:
         self.finish = finish or (lambda net: net)
         self.conductor = conductor or Conductor()
         self.keeper = keeper
+        self.speed, self.moving, self.paced = speed, False, -1e9
         self.make_events, self.events = events or Events, None
         self.stagger, self.spacing, self.performance = 0.0, {}, None
         self.lock = threading.Lock()
@@ -194,7 +198,22 @@ class TurboFleet:
             return 1.0
         with self.lock:
             others = [r for r in self.radios.values() if r is not radio and not r.error]
-        return SPARED_DUTY if any(not r.connected for r in others) else CONNECTED_DUTY
+        return SPARED_DUTY if any(not r.connected for r in others) and not self.moving else CONNECTED_DUTY
+
+    def _pace(self):
+        """Tell the conductor how soon access points are out of earshot again. Without a GPS fix the last word stands."""
+        now = self.clock()
+        if self.speed is None or now - self.paced < PACE_EVERY:
+            return
+        self.paced = now
+        try:
+            speed = self.speed()
+        except Exception:
+            self._note("Speed for the Wi-Fi scan")
+            return
+        if speed is not None and 0 <= speed < 150:
+            self.moving = speed >= MOVING
+            self.conductor.pace(EARSHOT / max(speed, 0.5))
 
     def _reconnecting(self, radio):
         """Whether the system needs this radio for itself: it has just lost its connection, and looks for it. Once
@@ -297,6 +316,7 @@ class TurboFleet:
         if self._reconnecting(radio):
             radio.gone.wait(0.25)
             return True
+        self._pace()
         self._channels(radio, link)
         piece = self.conductor.next(radio.interface, self.clock())
         if piece is None:
@@ -332,7 +352,7 @@ class TurboFleet:
         now = self.clock()
         self.conductor.done(piece, now, seconds, ok, heard, new, blame=False)
         if near:
-            self.conductor.hint(near, now)
+            self.conductor.hint(self._unmet(near), now)
         radio.silent = radio.silent + 1 if outcome == "silent" else 0
         radio.outcome = {"done": "completed", "lost": "completed", "aborted": "aborted"}.get(outcome, "deadline") \
             if mine else "unverified"
@@ -352,6 +372,15 @@ class TurboFleet:
             except queue.Full:
                 self.pending.put((networks, radio.adapter), timeout=5)
         return ok or not mine
+
+    def _unmet(self, near):
+        """{MHz: how many access points were named there that no radio has heard yet}."""
+        found = {}
+        with self.lock:
+            for freq, bssid in near:
+                if bssid not in self.known:
+                    found[freq] = found.get(freq, 0) + 1
+        return found
 
     def _count(self, networks):
         heard, new, now = {}, {}, self.clock()
