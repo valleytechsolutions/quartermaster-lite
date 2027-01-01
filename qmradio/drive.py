@@ -114,10 +114,11 @@ class Turbo:
             self.turbo_reason = exc.strerror or str(exc)
             self.fleet_class = self._engine_fleet
             return
+        keeper = country.Keeper(self.cfg)
         try:
             link = nl80211.Netlink()
             try:
-                country.apply(client, link, self.cfg)
+                keeper.start(client, link)
             finally:
                 link.close()
         except OSError:
@@ -130,7 +131,8 @@ class Turbo:
         if self._engine_deep is DeepScan:
             self.deep_class = SpareDeepScan
         bands = engine.BANDS.get(self.cfg.get("wifi_bands", "all"))
-        self.fleet_class = partial(TurboFleet, client=client, connect=self.connect, bands=bands, finish=finish)
+        self.fleet_class = partial(TurboFleet, client=client, connect=self.connect, bands=bands, finish=finish,
+                                   keeper=keeper)
         if self.cfg.get("ble", True) and self._engine_ble:
             active = lambda: not self._stop.is_set()  # noqa: E731
             self._own_ble = False

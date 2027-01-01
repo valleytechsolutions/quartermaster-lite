@@ -6,6 +6,7 @@ says where it is, and the app shows what it assumed.
 
 import os
 from pathlib import Path
+import threading
 import time
 
 from qmradio import nl80211
@@ -65,3 +66,40 @@ def apply(client, link, cfg, settle=None):
             if now == code:
                 break
     return now
+
+
+class Keeper:
+    """Holds the country for as long as a drive runs.
+
+    Linux takes another country on its own: that of the access point it connects to, and, when this connection is
+    lost, the one the computer started with. Some devices start with a country that has no 6 GHz at all."""
+
+    AGAIN = 30.0         # seconds before asking again when Linux did not do it
+
+    def __init__(self, cfg, clock=time.monotonic):
+        self.cfg = {key: cfg.get(key) for key in ("country", "country_set")}
+        self.code, self.clock = "", clock
+        self.lock, self.not_before, self.restored = threading.Lock(), -1e9, 0
+
+    def start(self, client, link):
+        """Apply the country and remember what a drive begins with, which for a guess may be the system's own."""
+        now = apply(client, link, self.cfg)
+        code, guess = wanted(self.cfg)
+        self.code = (now if guess and now not in ("", "00") else code)
+        return now
+
+    def hold(self, client, link):
+        """Call when Linux says that its rules have changed. True when it had to be put back."""
+        if not self.code or not self.lock.acquire(blocking=False):
+            return False
+        try:
+            if nl80211.country(link) == self.code or self.clock() < self.not_before:
+                return False
+            self.not_before = self.clock() + self.AGAIN
+            if apply(client, link, {"country": self.code, "country_set": True}) != self.code:
+                return False
+            self.not_before = -1e9
+            self.restored += 1
+            return True
+        finally:
+            self.lock.release()

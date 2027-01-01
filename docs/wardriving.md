@@ -24,6 +24,10 @@ country but never passed it on to Linux, so a tri-band adapter looked like a dua
 country when it starts, when you change it, and before each drive. **Hardware** shows the country in use. Until you have
 chosen one, the app goes by your time zone and offers that country first.
 
+During a drive the app also keeps it. Some devices start with the country of their maker, and Linux returns to that one when
+it loses the access point that announced yours. A TypixDeck that starts as China then lost 6 GHz in the middle of a drive. The
+app now puts your country back within a second.
+
 Choose the country you are in. Channels that are not allowed there stay off, and an adapter, driver or firmware without
 6 GHz support stays without it. If Linux keeps a channel off, the channel picture says so.
 
