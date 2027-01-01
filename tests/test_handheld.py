@@ -278,6 +278,24 @@ def test_partial_dial_updates_stop_on_focus_loss_or_screen_change(panel, monkeyp
         device.close()
 
 
+def test_the_package_shows_its_update_button_and_other_copies_do_not(panel):
+    app = panel
+
+    def buttons():
+        assert app.compose().size == (720, 720)
+        return [box for box, name in app.lite.targets if app.lite.callbacks.get(name) == app.open_updates]
+    for package, count in (("quartermaster-lite-desktop", 1), (None, 0)):
+        app.package = package
+        app.home()
+        assert len(buttons()) == count
+        tiles = [box for box, name in app.lite.targets if len(name) == 1 and name.isalpha()]
+        assert all(y1 < top for _, _, _, y1 in tiles for _, top, _, _ in buttons()), "no tile under the button"
+        app.open("Settings")
+        assert len(buttons()) == count
+        assert all(x1 - x0 >= 250 and y1 - y0 >= 38 for x0, y0, x1, y1 in buttons())
+        app.home()
+
+
 def test_the_package_updates_itself_and_other_copies_only_ask(panel, monkeypatch):
     from qmupdate.page import Updates
     from quartermaster.ui.screens.about import Updates as Asks

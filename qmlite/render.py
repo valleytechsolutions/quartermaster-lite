@@ -576,7 +576,12 @@ class LiteUI:
                     if title.isupper() else title, back=modal or not isinstance(screen, screens.Home))
         if self.native(screen, app) and (not modal or isinstance(screen, (Picker,) + controls.NATIVE)):
             if isinstance(screen, screens.Home):
-                self.home(c, app, screen, self.size)
+                if getattr(app, "package", None):
+                    self.home(c, app, screen, self.size - 42)
+                    c.put((24, 693), "Tap to open  ·  Arrow keys + Enter", self.tiny, MUTED, "lm")
+                    update_page.button(self, c, app, (430, 674, 700, 712), self.tiny)
+                else:
+                    self.home(c, app, screen, self.size)
             elif isinstance(screen, Picker):
                 self.picker(c, screen)
             elif isinstance(screen, Settings):
@@ -676,6 +681,8 @@ class LiteUI:
         detail = "Stop %s to change this setting." % locked if locked else screen.helper_words(app, key) or help_line
         for i, line in enumerate(c.wrap(detail, self.size - 52, self.small)[:3]):
             c.text((24, 568 + i * 23), line, self.small, AMBER if locked else MUTED)
+        if getattr(app, "package", None):
+            update_page.button(self, c, app, (16, 652, self.size - 42, 704), self.small)
 
     def radios(self, c, app, screen):
         shown = radio_screens.entries(app)

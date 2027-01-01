@@ -177,7 +177,7 @@ Updates come from a second service, `quartermaster-typix-update`. It runs as roo
 `quartermaster-radio` group installs an update, and it accepts a version number and nothing else: no address, file
 or command. It looks the release up on GitHub itself, refuses an older version, a wrong package or a SHA-256 that
 differs from the release, waits until the app has closed, then hands the package to `apt`. Lite's desktop package
-has the same service under its own name. `tools/test_update.py` runs a whole update in a disposable container.
+has the same service under its own name. Looking for a newer version only reads the public list of releases on GitHub. `tools/test_update.py` runs a whole update in a disposable container.
 The radio helper uses a dedicated, non-login `quartermaster-typix-helper` system
 account so Debian's D-Bus daemon can authenticate it. Its capability limits,
 filesystem restrictions and radio ownership checks remain in place. The package

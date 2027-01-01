@@ -153,9 +153,11 @@ class TypixUI(LiteUI):
                 live.dot(c, 174, y + 27, RED if name == "Wardrive" else CYAN, 8, True)
             if not modal:
                 self.callback((10, y, 190, y + 53), lambda name=name: app.navigate(name))
-        c.line((24, 664, 176, 664), fill=LINE)
-        c.text((24, 682), "Fn + 1–6", self.tiny, GOLD)
-        c.text((24, 707), "App shortcuts", self.tiny, MUTED)
+        c.line((24, 656, 176, 656), fill=LINE)
+        if modal:
+            return
+        update_page.button(self, c, app, (10, 668, 190, 718), self.small, short=True, version=False)
+        c.put((100, 741), "Installed: " + app.release, self.tiny, MUTED, "mm")
 
     def render(self, app, picture, banners):
         self.targets, self.bindings, self.callbacks, self.scroll = [], {}, {}, None
@@ -285,7 +287,8 @@ class TypixUI(LiteUI):
                 live.dot(c, x + 20, y + 20, RED if name == "Wardrive" else CYAN, 9, True)
         if idle:
             c.image.info["idle_symbols"] = tuple(symbols)
-        c.text((24, 744), "Tap to open  ·  Arrow keys + Enter  ·  Fn + 1–6 shortcuts", self.tiny, MUTED)
+        c.put((24, 743), "Tap to open  ·  Arrow keys + Enter  ·  Fn + 1–6 shortcuts", self.tiny, MUTED, "lm")
+        update_page.button(self, c, app, (700, 723, 1004, 763), self.tiny)
 
     def home_live(self, c, app, state, ready):
         """Home during a drive: the clock, the three counters and the channels at work."""
@@ -412,6 +415,7 @@ class TypixUI(LiteUI):
         rows = [(label, screen.value(app, key) if key else "") for key, label, _, _ in screen.items]
         self.list_page(c, screen, rows, "Settings", visible=8,
                        headers={i for i, item in enumerate(screen.items) if item[0] is None})
+        update_page.button(self, c, app, (RIGHT - 356, 88, RIGHT - 36, 138), self.small)
         key, _, _, detail = screen.items[screen.index]
         locked = screen.locked(app, key)
         text = "Stop %s to change this setting." % locked if locked else screen.helper_words(app, key) or detail
