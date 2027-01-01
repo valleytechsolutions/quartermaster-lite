@@ -32,6 +32,8 @@ def test_each_package_ships_the_service_and_starts_it(tmp_path, builder, package
     assert "SocketGroup=quartermaster-radio" in socket and "SocketMode=0660" in socket
     assert "ExecStart=/usr/bin/python3 -I -B /usr/lib/%s/qmradio/helper.py" % package in service
     assert "User=" + user in service
+    # Without the rules Linux knows no country, and 6 GHz stays off.
+    assert " wireless-regdb," in (tree / "DEBIAN/control").read_text()
     postinst, prerm = ((ROOT / scripts / part).read_text() for part in ("postinst", "prerm"))
     assert user in postinst
     assert name + "-scan.socket" in postinst and name + "-scan.service" in postinst

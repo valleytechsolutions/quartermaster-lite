@@ -92,3 +92,14 @@ def test_no_guess_no_question(monkeypatch):
     monkeypatch.setattr(country, "from_zone", lambda: "")
     linux = Linux("00")
     assert apply(linux) == "00" and linux.asked == []
+
+
+@pytest.mark.parametrize("now, cfg, title, words", [
+    ("US", {"country": "US", "country_set": True}, "Channels for country US", "one list"),
+    ("00", {"country": "US", "country_set": True}, "Linux did not take country US", "wireless-regdb"),
+    ("00", {"country": "", "country_set": True}, "Wi-Fi country not set", "Choose your country")])
+def test_hardware_tells_an_unset_country_from_a_refused_one(now, cfg, title, words):
+    from types import SimpleNamespace
+    from qmradio.app import ScanApp
+    card, = ScanApp.scan_cards(SimpleNamespace(scan_problem="", scan_country=now, cfg=cfg), [])
+    assert card["title"] == title and words in card["detail"]

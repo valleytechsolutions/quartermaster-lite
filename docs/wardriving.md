@@ -20,11 +20,19 @@ pinned Quartermaster core.
 
 Linux keeps 6 GHz, and a part of 5 GHz, switched off until it knows the country. Earlier Typix previews asked for the
 country but never passed it on to Linux, so a tri-band adapter looked like a dual-band one. The app now applies the
-country when it starts, when you change it, and before each drive. **Hardware** shows the country in use. Until you have chosen one, the app goes by
-your time zone and offers that country first.
+country when it starts, when you change it, and before each drive. **Hardware** shows the country in use. Until you have
+chosen one, the app goes by your time zone and offers that country first.
 
 Choose the country you are in. Channels that are not allowed there stay off, and an adapter, driver or firmware without
 6 GHz support stays without it. If Linux keeps a channel off, the channel picture says so.
+
+If Hardware says **Linux did not take country**, the Wi-Fi rules of the system are missing or not signed for its kernel. This selects the other signed copy on Debian systems:
+
+```sh
+sudo apt install wireless-regdb
+sudo update-alternatives --set regulatory.db /lib/firmware/regulatory.db-upstream
+sudo reboot
+```
 
 ## The channel picture
 

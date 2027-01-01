@@ -69,11 +69,15 @@ class ScanApp:
                     "detail": self.scan_problem, "detail_color": AMBER}
         else:
             where = self.scan_country if self.scan_country not in ("", "00") else ""
+            wanted = country.wanted(self.cfg)[0]
+            refused = not where and bool(wanted)
             detail = "Every radio shares one list of channels." if where else \
+                "Linux has no Wi-Fi rules for it, so 6 GHz stays off. Install wireless-regdb." if refused else \
                 "Choose your country in Settings. Linux keeps 6 GHz off without one."
             card = {"tag": "SCAN", "color": GREEN if where else AMBER, "right": "", "detail": detail,
                     "detail_color": MUTED if where else AMBER,
-                    "title": "Channels for country %s" % where if where else "Wi-Fi country not set"}
+                    "title": "Channels for country %s" % where if where else
+                    "Linux did not take country %s" % wanted if refused else "Wi-Fi country not set"}
         at = next((i for i, c in enumerate(cards) if str(c.get("title", "")).startswith(older)), None)
         if at is None:
             at = sum(1 for c in cards if c.get("tag") in ("!", "USB", "INT"))
