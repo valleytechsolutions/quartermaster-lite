@@ -1,8 +1,8 @@
 # Collection-core update candidate
 
 The source checkout advances the separate Lite and Typix core pins to
-Quartermaster 1.5.15, based on upstream commit
-`e10ce39b8490aa41be4d79c995aa529c1744f6cc`. This does not replace either
+Quartermaster 1.5.19, based on upstream commit
+`875c97c966b85203e5fab0f672f6aa76ee706798`. This does not replace either
 product's profile, launcher, package, display layout or hardware configuration.
 Previously published 0.1.5 packages and preview images retain their original
 core versions until a new package or image is released.
@@ -14,7 +14,7 @@ both changes is retained in the pinned core history.
 
 | Area | Source candidate | Validation boundary |
 | --- | --- | --- |
-| Long-drive recording | Upstream bounded recent-device and summary caches, journal compaction and recording responsiveness changes | Synthetic logs and automated regressions; physical long drives remain separate |
+| Long-drive recording | Upstream bounded recent-device and summary caches, journal compaction, writes that no longer hold up scans on a slow card, and recovery after storage trouble | Synthetic logs and automated regressions; physical long drives remain separate |
 | Collection scheduling | Current adaptive/shared-channel settings and managed-worker recovery | Built-in NetworkManager scanning remains independent; absolute absence of radio overlap is not promised |
 | Bluetooth | Current quiet-session recovery, scanner lifetime and diagnostic changes | Simulated scanner tests do not prove USB or kernel-driver reliability |
 | Desktop helper routing | Separate Lite and Typix sockets, including isolated workers | Both desktop packages retain independent services and non-login helper accounts |

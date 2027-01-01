@@ -15,7 +15,7 @@ class HandheldSettings(Settings):
         self.items = [(key, label, choices, help_line) for key, label, choices, help_line in self.items
                       if key not in ("gps_power", "top_port", "top_usb", "top_board", "top_board_status",
                                      "top_module", "usb_warn_ma", "system_clock",
-                                     "adsb_source", "adsb_hackrf_serial")]
+                                     "adsb_source", "adsb_hackrf_serial", "adsb_adsbee_serial")]
         for i, (key, label, choices, help_line) in enumerate(self.items):
             if key == "gps_source":
                 choices = [(value, name) for value, name in choices if value != "/dev/ttyS0"]
