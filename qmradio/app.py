@@ -5,7 +5,8 @@ import threading
 from qmradio import country, drive
 
 # Settings of the older scanner. They change nothing while the scan service works, so they are not offered then.
-OLDER = frozenset(("wifi_channel_priority", "direct_scan", "radio_tuning"))
+OLDER = frozenset(("wifi_channel_priority", "direct_scan", "radio_tuning", "deep_scan_all"))
+SPARE = "A spare USB adapter listens for cameras and attacks. Your only USB adapter always scans. Off finds the most networks."
 
 
 class ScanApp:
@@ -86,4 +87,6 @@ class ScanApp:
 
     def scan_items(self, items):
         """Settings without the ones that do nothing now."""
-        return items if self.scan_problem != "" else [item for item in items if item[0] not in OLDER]
+        if self.scan_problem != "":
+            return items
+        return [(*item[:3], SPARE) if item[0] == "deep_scan" else item for item in items if item[0] not in OLDER]

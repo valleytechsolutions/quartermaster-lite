@@ -9,6 +9,7 @@ from pathlib import Path
 
 from quartermaster.modes import engine, recon_engine
 from quartermaster.radio.ble import BleScanner
+from quartermaster.radio.deepscan import DeepScan
 from quartermaster.radio.wifi import capabilities, channel_of, band_of, security_label
 from quartermaster.system import faults, hardware, radio_choices
 
@@ -18,6 +19,38 @@ from qmradio.client import Client
 from qmradio.fleet import TurboFleet
 
 SYS_BT = Path("/sys/class/bluetooth")
+MONITOR = "803"               # /sys/class/net/<name>/type of an interface that only listens and cannot scan
+
+
+class SpareDeepScan(DeepScan):
+    """Deep scan with spare USB adapters only. One that listens no longer scans, and hears far fewer access points.
+
+    The built-in radio is slow and often carries this device's own connection, so it never counts as cover for a USB
+    adapter: every band that a USB adapter brings is still scanned by one. That also holds for the settings that
+    would make every USB adapter listen."""
+
+    def __init__(self, cfg, *args, **kwargs):
+        cfg = dict(cfg)
+        if cfg.get("deep_scan") == "debug":
+            cfg.update(deep_scan=True, deep_scan_adapter="auto")
+        if cfg.get("deep_scan_all") == "usb":
+            cfg["deep_scan_all"] = "auto"
+        super().__init__(cfg, *args, **kwargs)
+
+    @staticmethod
+    def _without_cover(adapters):
+        return [a if a.get("external") else dict(a, bands=[]) for a in adapters]
+
+    @staticmethod
+    def _whole(found, adapters):
+        bands = {a["interface"]: a.get("bands", []) for a in adapters}
+        return [a if a.get("external") else dict(a, bands=bands.get(a["interface"], [])) for a in found]
+
+    def plan_roles(self, adapters, nodes=()):
+        return self._whole(super().plan_roles(self._without_cover(adapters), nodes), adapters)
+
+    def follow(self, adapters, *args, **kwargs):
+        return self._whole(super().follow(self._without_cover(adapters), *args, **kwargs), adapters)
 
 
 def finish(net):
@@ -74,6 +107,7 @@ class Turbo:
             self._own_ble, self.ble = True, None        # An earlier run may have left its own, closed by now.
         self.cfg.update(self._older)
         self._older = {}
+        self.deep_class = self._engine_deep
         try:
             client = self.connect()
         except OSError as exc:
@@ -93,6 +127,8 @@ class Turbo:
         # These two belong to the older scanner. The new one already does what they were for.
         self._older = {key: self.cfg[key] for key in ("direct_scan", "radio_tuning") if key in self.cfg}
         self.cfg.update(direct_scan=False, radio_tuning=False)
+        if self._engine_deep is DeepScan:
+            self.deep_class = SpareDeepScan
         bands = engine.BANDS.get(self.cfg.get("wifi_bands", "all"))
         self.fleet_class = partial(TurboFleet, client=client, connect=self.connect, bands=bands, finish=finish)
         if self.cfg.get("ble", True) and self._engine_ble:
@@ -115,7 +151,7 @@ class Turbo:
             return super()._priority_roles(adapters)
         # One pool for all radios: nothing to divide, reserve or hand over. A band chosen for one radio stays its own.
         return [dict({k: v for k, v in a.items() if k != "scan_selection"}, turbo_bands=a["scan_selection"])
-                if "scan_selection" in a else a for a in adapters]
+                if "scan_selection" in a else a for a in adapters if a.get("type") != MONITOR]
 
     def survey(self):
         """The live channel picture, or None while the older scanner works."""
@@ -132,12 +168,14 @@ class Wardrive(Turbo, engine.Wardrive):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self._engine_fleet, self._engine_ble = self.fleet_class, self._own_ble
+        self._engine_deep = self.deep_class
 
 
 class Recon(Turbo, recon_engine.Recon):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self._engine_fleet, self._engine_ble = self.fleet_class, self._own_ble
+        self._engine_deep = self.deep_class
 
 
 def install(app_module):

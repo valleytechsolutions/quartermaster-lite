@@ -103,3 +103,13 @@ def test_hardware_tells_an_unset_country_from_a_refused_one(now, cfg, title, wor
     from qmradio.app import ScanApp
     card, = ScanApp.scan_cards(SimpleNamespace(scan_problem="", scan_country=now, cfg=cfg), [])
     assert card["title"] == title and words in card["detail"]
+
+
+def test_settings_offer_only_what_works_with_the_scanner():
+    from types import SimpleNamespace
+    from qmradio.app import SPARE, ScanApp
+    items = [(None, "DEEP SCAN", None, ""), ("deep_scan", "USB monitor mode", [(False, "Off")], "old"),
+             ("deep_scan_all", "All adapters listen", [], ""), ("radio_tuning", "Radio tuning", [], "")]
+    assert ScanApp.scan_items(SimpleNamespace(scan_problem=""), items) == [
+        items[0], ("deep_scan", "USB monitor mode", [(False, "Off")], SPARE)]
+    assert ScanApp.scan_items(SimpleNamespace(scan_problem="gone"), items) == items

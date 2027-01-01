@@ -108,7 +108,7 @@ class _Radio:
         self.costs = {False: _Cost(False), True: _Cost(True)}
         self.retry = {}               # freq: (not before, failures in a row)
         self.limit = {}               # freq: the most channels in a slice with it, since a slice with it failed
-        self.current = None
+        self.current, self.last = None, ()
         self.slices = self.failures = 0
         self.rest_until = 0.0
 
@@ -267,7 +267,7 @@ class Conductor:
             found = Slice(name, tuple(sorted(freqs)), passive, now, self._token)
             for freq in found.freqs:
                 self.channels[freq].busy = (name, now)
-            radio.current = found
+            radio.current, radio.last = found, found.freqs
             return found
 
     def done(self, piece, now, seconds=None, ok=True, heard=None, new=None, blame=True):
@@ -342,6 +342,7 @@ class Conductor:
                                "active": sorted({r["radio"] for r in mine if r["radio"]})}
             radios = {r.name: {"channels": len(r.channels), "slices": r.slices, "failures": r.failures,
                                "freqs": list(r.current.freqs) if r.current else [],
+                               "last": list(r.last),          # where it was before it took a rest
                                "waiting": sorted(f for f, (at, _) in r.retry.items() if at > now),
                                "channel_ms": {"active": round(r.costs[False].each * 1000),
                                               "passive": round(r.costs[True].each * 1000)}}
