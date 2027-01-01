@@ -4,7 +4,7 @@ import random
 
 import pytest
 
-from qmradio.conductor import MAX_AGE, MAX_SLICE, Conductor, band
+from qmradio.conductor import MAX_AGE, MAX_SLICE, SLICE_SECONDS, Conductor, band, usual
 
 G2 = [2412 + 5 * n for n in range(11)]
 G5 = [5180, 5200, 5220, 5240, 5745, 5765, 5785, 5805, 5825]
@@ -78,13 +78,95 @@ def test_a_channel_that_yields_is_visited_more():
     assert len(lively[5560]) > 2 * len(quiet[5560])
 
 
-def test_slices_keep_listening_channels_and_6_ghz_apart():
+def test_slices_keep_6_ghz_apart_and_say_when_nothing_may_be_sent():
     def check(piece):
         assert 0 < len(piece.freqs) <= MAX_SLICE
-        assert len({f in SILENT for f in piece.freqs}) == 1
         assert len({band(f) == "6" for f in piece.freqs}) == 1
-        assert .08 + sum(.125 if f in SILENT else .07 for f in piece.freqs) < 1.1
+        assert piece.passive == all(f in SILENT for f in piece.freqs)
+        assert sum(.125 if f in SILENT else .07 for f in piece.freqs) < SLICE_SECONDS
     drive(Conductor(), {"a": ALL, "b": G2 + G5}, 60, check=check)
+
+
+def found_in(conductor, start, seconds=240, speed=13.0, active=.06, passive=.11, seed=3):
+    """The share of access points heard by one radio that needs `start` seconds to begin a scan, on a made-up street."""
+    rng, now, heard = random.Random(seed), 0.0, set()
+    weights, freqs = [usual(f) for f in ALL], ALL
+    points = []
+    for number in range(int(seconds * speed / 4)):
+        freq = rng.choices(freqs, weights)[0]
+        reach = rng.uniform(25, 75) * {"2.4": 1, "5": .7, "6": .5}[band(freq)]
+        points.append((number, freq, number * 4 - reach, number * 4 + reach))
+    conductor.set_radio("a", able(ALL))
+    while now < seconds:
+        piece = conductor.next("a", now)
+        at, fresh = now + start, {}
+        for freq in sorted(piece.freqs, key=lambda f: f):
+            at += passive if freq in SILENT else active
+            for number, where, begins, ends in points:
+                if where == freq and number not in heard and begins < at * speed < ends:
+                    heard.add(number)
+                    fresh[freq] = fresh.get(freq, 0) + 1
+        now = at
+        conductor.done(piece, now, new=fresh)
+    passed = [p for p in points if p[2] < seconds * speed]
+    return len(heard) / len(passed)
+
+
+def sizes(start, seconds=120):
+    c, now, found = Conductor(), 0.0, []
+    c.set_radio("a", able(ALL))
+    while now < seconds:
+        piece = c.next("a", now)
+        found.append(len(piece.freqs))
+        now += start + sum(.11 if f in SILENT else .06 for f in piece.freqs)
+        c.done(piece, now)
+    return sum(found[len(found) // 2:]) / len(found[len(found) // 2:])
+
+
+def test_a_radio_that_is_slow_to_start_a_scan_takes_more_channels_at_once():
+    assert sizes(.05) < 9 < 12 < sizes(.6)
+
+
+def test_a_slow_start_costs_few_networks():
+    quick, slow = found_in(Conductor(), .05), found_in(Conductor(), .6)
+    assert quick > .7 and slow > .6, (quick, slow)
+
+
+def test_a_scan_that_hung_is_soon_forgotten():
+    c, now = Conductor(), 0.0
+    c.set_radio("a", able(ALL))
+    for number in range(40):
+        piece = c.next("a", now)
+        now += 11.0 if number == 20 else .05 + sum(.11 if f in SILENT else .06 for f in piece.freqs)
+        c.done(piece, now)
+    assert c.status(now)["radios"]["a"]["start_ms"] < 200
+
+
+def test_the_cost_of_a_scan_is_learned():
+    c, now = Conductor(), 0.0
+    c.set_radio("a", able(ALL))
+    for _ in range(150):
+        piece = c.next("a", now)
+        now += .35 + sum(.14 if f in SILENT else .05 for f in piece.freqs)
+        c.done(piece, now)
+    found = c.status(now)["radios"]["a"]
+    assert abs(found["start_ms"] - 350) < 60
+    assert abs(found["channel_ms"]["active"] - 50) < 12 and abs(found["channel_ms"]["passive"] - 140) < 12
+
+
+def test_a_fast_road_brings_the_busy_channels_round_sooner():
+    visits = {}
+    for seconds in (4, 60):
+        c = Conductor()
+        c.pace(seconds)
+        visits[seconds] = drive(c, {"a": ALL}, 240)
+    for busy in (2412, 2437, 2462):
+        assert len(visits[4][busy]) > 1.2 * len(visits[60][busy])
+    assert set(visits[4]) == set(ALL)
+    c.pace(0)
+    assert c.stay == 3.0
+    c.pace(1e9)
+    assert c.stay == 90.0
 
 
 def test_one_bad_channel_stops_neither_the_radio_nor_the_rest():
@@ -129,19 +211,39 @@ def test_hint_brings_a_channel_forward():
     c.set_radio("a", able(ALL))
     while now < 30:
         piece = c.next("a", now)
-        now += .7
+        now += .1 + .1 * len(piece.freqs)
         c.done(piece, now)
     late = min((r for r in c.status(now)["channels"] if r["band"] == "6" and r["age"] > 11), key=lambda r: r["age"])
-    c.hint([late["freq"]], now)
+    c.hint({late["freq"]: 2}, now)
     assert late["freq"] in c.next("a", now).freqs
 
 
+def test_a_named_access_point_is_looked_for_within_seconds():
+    def waited(named):
+        c, now, told = Conductor(), 0.0, None
+        c.set_radio("a", able(ALL))
+        while now < 100:
+            piece = c.next("a", now)
+            now += .1 + .1 * len(piece.freqs)
+            c.done(piece, now)
+            if told is None and now > 20 and 6975 in piece.freqs:
+                told = now + 11
+            elif told is not None and now > told and 6975 in piece.freqs:
+                return now - told
+            if told is not None and now >= told:
+                c.hint({6975: named} if named else {}, now)
+        return 100.0
+    assert waited(1) < 6 < 20 < waited(0)
+
+
 def test_covered_channels_wait_longer():
+    alone = drive(Conductor(), {"a": ALL}, 120)
     c = Conductor()
+    c.cover([2437], 0.0)
     c.set_radio("a", able(ALL))
-    before = c.targets(0.0)[2437]
-    c.cover([2437], 1.0)
-    assert c.targets(1.0)[2437] > before
+    c.cover([2437], 0.0, 1e6)
+    covered = drive(c, {"a": ALL}, 120)
+    assert len(covered[2437]) < .8 * len(alone[2437])
 
 
 def test_duty_leaves_a_radio_time_for_its_connection():

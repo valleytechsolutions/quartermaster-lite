@@ -7,13 +7,18 @@ pinned Quartermaster core.
 
 - All Wi-Fi radios share one list of the 2.4, 5 and 6 GHz channels Linux allows. A radio that is free takes the channels
   that are due most, so two adapters never sit on the same channel, and a slow adapter never holds up a fast one.
-- A visit covers a few channels at a time instead of a whole band. Busy channels are visited more often, and every other
+- A visit covers some channels at a time instead of a whole band. Busy channels are visited more often, and every other
   channel still gets its regular turn.
-- 6 GHz access points that a 2.4 or 5 GHz beacon announces are looked up next, without waiting for their turn.
+- From 0.1.8 on, the app measures how long each radio needs to start a scan and to hear one channel. A radio that starts at
+  once takes a few channels at a time. One that needs half a second first takes many, so that it does not spend its time
+  on starting.
+- The GPS speed sets the rhythm. On a fast road the busy channels come round sooner, because an access point is out of
+  earshot after seconds. On foot, or at a red light, the rare channels get more time.
+- 6 GHz access points that a 2.4 or 5 GHz beacon names are looked for next, if no radio has heard them yet.
 - Linux is asked directly over its nl80211 interface. No `iw` process is started for each scan.
 - A channel the adapter refuses is set aside on its own and tried again later. The other channels go on.
-- A radio that carries your internet connection scans part of the time, and less when another radio is free. After it
-  loses the connection it gets 20 seconds to find it again.
+- A radio that carries your internet connection scans part of the time, and less when another radio is free. Above about
+  7 mph it scans more. After it loses the connection it gets 20 seconds to find it again.
 - Bluetooth has its receiver open all the time instead of in turns. If the controller does not allow that, the earlier
   BlueZ scan takes over.
 
@@ -68,8 +73,11 @@ systemctl status quartermaster-lite-scan.socket      # HackberryPi and uConsole
 
 ## What was measured
 
-A simulated street with about 450 access points on the three bands, passed at about 30 mph in 45 seconds. The Linux
-Wi-Fi code is real; the radios and the air are simulated. The share of passed access points that were heard:
+Nothing here is a measurement on a TypixDeck or on a real street. Both tables compare schedules under equal, simulated
+conditions.
+
+**Linux and its Wi-Fi code are real, the radios and the air are simulated.** A street with about 450 access points on the
+three bands, passed at about 30 mph in 45 seconds. The share of passed access points that were heard:
 
 | Scanner | One tri-band radio | Two tri-band radios |
 | --- | ---: | ---: |
@@ -77,6 +85,17 @@ Wi-Fi code is real; the radios and the air are simulated. The share of passed ac
 | Lite 0.1.5 | 52% | 59% |
 | Channel hopping, 5 channels a second | 46% | not measured |
 
-These numbers compare schedules under equal conditions. They are not a measurement on a TypixDeck, and no side-by-side
-drive against Kismet or a CardputerZero has been made yet. A fair comparison needs the same receivers,
-antennas, route, time and GPS conditions.
+**Everything is simulated, and the time a radio needs to start a scan differs.** 0.1.6 and 0.1.7 always scanned for about
+three quarters of a second at a time. That suits a radio that starts at once and wastes most of the time of a radio
+that starts slowly. Four minutes at 30 mph, one tri-band radio, average of eight streets:
+
+| Schedule | Starts in 0.08 s | 0.15 s | 0.35 s | 0.6 s |
+| --- | ---: | ---: | ---: | ---: |
+| Lite 0.1.8 | 84% | 86% | 81% | 74% |
+| Lite 0.1.7 | 82% | 83% | 72% | 28% |
+| Quartermaster 1.5.19 test build, Popular | 74% | 78% | 76% | 69% |
+| Kismet, one channel after another | 35% | 35% | 35% | 35% |
+
+With the built-in 2.4 and 5 GHz radio at work next to it, Lite 0.1.8 reaches 91%, 93%, 90% and 85%. A schedule on paper is
+not a drive: a fair comparison with Kismet or a CardputerZero needs the same receivers, antennas, route, time and GPS
+conditions, and has not been made yet.

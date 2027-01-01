@@ -124,7 +124,7 @@ def test_every_allowed_channel_is_heard_and_the_rest_left_alone(world, fleet):
     until(lambda: {n["frequency"] for n in list(f.seen)} == OPEN)
     f.stop()
     assert {c for s in world.scans for c in s[1]} == OPEN
-    assert all(s[2] == (5260 in s[1]) for s in world.scans), "a channel with radar is only listened to"
+    assert all(s[2] == (set(s[1]) == {5260}) for s in world.scans), "nothing is sent when only radar channels are asked for"
     assert all(n["finished"] and n["interface"] == "wlan1" and n["lag"] >= 0 for n in f.seen)
     assert "02:00:00:00:00:99" not in {n["bssid"] for n in f.seen}, "an old result was handed on"
     row, = f.status()
@@ -366,3 +366,46 @@ def test_the_country_is_put_back_before_the_channels_are_read(world, fleet):
     world.news.put((nl80211.REG_CHANGE, None))
     until(lambda: len(told) == 4)
     assert told[2:] == [world, "channels"]
+
+
+def test_the_speed_sets_the_pace(world, fleet):
+    now, speed = [100.0], [None]
+    f = fleet(world.plug("wlan1", 4), clock=lambda: now[0], speed=lambda: speed[0])
+    usual = f.conductor.stay
+    f._pace()
+    assert f.conductor.stay == usual and not f.moving, "no GPS fix, no word"
+    for value, stay, moving in ((30.0, 3.0, True), (9.0, 10.0, True), (1.5, 60.0, False), (0.0, 90.0, False)):
+        speed[0], now[0] = value, now[0] + 3
+        f._pace()
+        assert (f.conductor.stay, f.moving) == (pytest.approx(stay), moving)
+    speed[0], now[0] = None, now[0] + 3
+    f._pace()
+    assert f.conductor.stay == 90.0, "the last word stands"
+
+
+def test_a_speed_that_cannot_be_read_stops_no_radio(world, fleet, monkeypatch):
+    noted = []
+    monkeypatch.setattr(TurboFleet, "_note", staticmethod(noted.append))
+
+    def broken():
+        raise RuntimeError("no such receiver")
+    f = fleet(world.plug("wlan1", 4), speed=broken)
+    f.start()
+    until(lambda: world.sweeps("wlan1") > 3)
+    assert noted and f.status()[0]["error"] == ""
+
+
+def test_on_the_move_the_connected_radio_scans_more(world, fleet):
+    mine, spare = world.plug("wlan0", 3, external=False), world.plug("wlan1", 4)
+    (world.root / "wlan0" / "operstate").write_text("up\n")
+    f = fleet(mine, spare)
+    f.radios = {a["interface"]: Radio(a, world.root) for a in (mine, spare)}
+    assert f._duty(f.radios["wlan0"]) == .3 and f._duty(f.radios["wlan1"]) == 1
+    f.moving = True
+    assert f._duty(f.radios["wlan0"]) == .6 and f._duty(f.radios["wlan1"]) == 1
+
+
+def test_only_access_points_nobody_has_heard_are_looked_for(world, fleet):
+    f = fleet(world.plug("wlan1", 4))
+    f.known["AA"] = 1.0
+    assert f._unmet({(5975, "AA"), (5975, "BB"), (5975, "CC"), (6055, "AA"), (6135, "")}) == {5975: 2, 6135: 1}
