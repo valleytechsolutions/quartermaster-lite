@@ -328,3 +328,29 @@ def test_waiting_for_a_scan_tells_how_it_ended():
         events.stopped = True
         news.put((None, None))
         events.stop()
+
+
+def test_a_radio_that_lost_its_connection_gets_time_to_find_it(world, fleet, monkeypatch):
+    monkeypatch.setattr("qmradio.fleet.RECONNECT", .3)
+    f = fleet(world.plug("wlan0", 3, external=False))
+    state = world.root / "wlan0" / "operstate"
+    state.write_text("up\n")
+    f.start()
+    until(lambda: world.sweeps("wlan0"))
+    state.write_text("down\n")
+    until(lambda: f.radios["wlan0"].left_alone is not None)
+    until(lambda: not world.visiting)
+    before, began = world.sweeps("wlan0"), time.monotonic()
+    until(lambda: world.sweeps("wlan0") > before)
+    assert time.monotonic() - began > .15, "it scanned while the system was looking for its network"
+    until(lambda: world.sweeps("wlan0") > before + 3)
+
+
+def test_the_connected_radio_rests_more_when_another_is_free(world, fleet):
+    f = fleet(world.plug("wlan0", 3, external=False))
+    (world.root / "wlan0" / "operstate").write_text("up\n")
+    f.start()
+    until(lambda: world.sweeps("wlan0"))
+    assert f._duty(f.radios["wlan0"]) == .6
+    f.refresh([f.radios["wlan0"].adapter, world.plug("wlan1", 4)])
+    assert f._duty(f.radios["wlan0"]) == .3 and f._duty(f.radios["wlan1"]) == 1.0
