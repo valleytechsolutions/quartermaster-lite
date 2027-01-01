@@ -114,6 +114,15 @@ def test_chips_say_what_each_radio_does():
         ("wlan1", "6 GHz  ch 1–33"), ("wlan2", "Needs attention"), ("Bluetooth", "42 signals/s")]
 
 
+def test_a_resting_radio_does_not_say_it_is_starting():
+    app, state = SimpleNamespace(cfg={"ble": False}), {"adapters": [{"interface": "wlan0"}]}
+
+    def chip(**radio):
+        return live.radio_chips(app, state, {"radios": {"wlan0": radio}})[0][1]
+    assert chip(freqs=[], last=[]) == "Starting"
+    assert chip(freqs=[2412, 2437], last=[2412, 2437]) == chip(freqs=[], last=[2412, 2437]) == "2.4 GHz  ch 1–6"
+
+
 def test_a_notice_stops_what_it_covers():
     c, part = placed(live.sample_survey())
     render.LiteUI.clear_live(c, 210, 220)

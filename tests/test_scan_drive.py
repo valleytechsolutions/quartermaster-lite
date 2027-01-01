@@ -145,3 +145,68 @@ def test_set_country_says_what_linux_did_or_why_not(linux):
     client = SimpleNamespace(close=lambda: linux.append("client closed"))
     assert drive.set_country(cfg, lambda: client) == ("DE", False, "")
     assert linux == ["country", "client closed", "link closed", "forget"]
+
+
+BUILTIN = {"interface": "wlan0", "phy": "phy0", "driver": "brcmfmac", "external": False, "bands": ["2.4", "5"], "monitor": False,
+           "type": "1"}
+ALFA = {"interface": "wlan1", "phy": "phy1", "driver": "mt7921u", "external": True, "bands": ["2.4", "5", "6"], "monitor": True,
+        "type": "1"}
+SECOND = dict(ALFA, interface="wlan2", phy="phy2")
+DUAL = dict(ALFA, interface="wlan3", phy="phy3", bands=["2.4", "5"])
+LISTEN = [{"deep_scan": True}, {"deep_scan": True, "deep_scan_all": "usb"}, {"deep_scan": "debug"},
+          {"deep_scan": True, "deep_scan_adapter": "wlan1"}, {"deep_scan": "debug", "deep_scan_all": "usb"}]
+
+
+def planned(deep_class, cfg, adapters):
+    """(adapters that scan, adapters that only listen)"""
+    def request(cmd, **_):
+        assert cmd == "adapters"
+        return {"adapters": [dict(interface=a["interface"], monitor=a["monitor"], freqs=[2412, 5180, 5955])
+                             for a in adapters if a["external"]]}
+    deep = deep_class(dict(cfg), connect=lambda: (SimpleNamespace(request=request), "ready", ""))
+    assert deep.open()
+    scan = deep.plan_roles([dict(a) for a in adapters])
+    return scan, [a["interface"] for a in deep.roles["monitors"]]
+
+
+@pytest.mark.parametrize("cfg", LISTEN)
+@pytest.mark.parametrize("usb", [ALFA, DUAL])
+def test_deep_scan_never_takes_the_only_usb_radio(cfg, usb):
+    scan, listen = planned(drive.SpareDeepScan, cfg, [BUILTIN, usb])
+    assert scan == [BUILTIN, usb] and listen == []
+
+
+def test_the_setting_that_took_it_before():
+    """All USB and Debug made the only tri-band radio listen, and left the built-in one to scan alone."""
+    for cfg in LISTEN[1:3]:
+        scan, listen = planned(drive.DeepScan, cfg, [BUILTIN, ALFA])
+        assert [a["interface"] for a in scan] == ["wlan0"] and listen == ["wlan1"]
+
+
+@pytest.mark.parametrize("cfg", LISTEN[:3])
+def test_deep_scan_uses_a_spare_radio(cfg):
+    scan, listen = planned(drive.SpareDeepScan, cfg, [BUILTIN, ALFA, SECOND])
+    assert scan[0] == BUILTIN and len(scan) == 2 and len(listen) == 1
+    scan, listen = planned(drive.SpareDeepScan, cfg, [BUILTIN, ALFA, DUAL])
+    assert scan == [BUILTIN, ALFA] and listen == ["wlan3"]
+
+
+def test_following_keeps_what_the_built_in_radio_can_do():
+    deep = drive.SpareDeepScan({"deep_scan": True})
+    deep.tune = lambda adapters: None
+    assert deep.follow([BUILTIN, ALFA]) == [BUILTIN, ALFA]
+
+
+def test_the_drive_uses_it_only_with_the_new_scanner(make, linux):
+    mine = make(lambda: None, {"ble": False})
+    mine.start()
+    assert mine.deep_class is drive.SpareDeepScan
+    mine.connect = missing
+    mine.start()
+    assert mine.deep_class is drive.DeepScan
+
+
+def test_an_interface_that_only_listens_is_not_given_to_the_scanner(make, linux):
+    mine = make(lambda: None, {"ble": False})
+    mine.start()
+    assert mine._priority_roles([BUILTIN, dict(ALFA, interface="qmmon0", type="803")]) == [BUILTIN]

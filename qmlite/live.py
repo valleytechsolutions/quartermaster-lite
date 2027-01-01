@@ -467,9 +467,11 @@ def radio_chips(app, state, survey):
         radio = radios.get(name)
         if radio is None:
             out.append((name, "Node" if adapter.get("method") == "node" else "Scanning", GOLD, True))
-        elif radio["freqs"]:
-            band = band_of(radio["freqs"][0])
-            out.append((name, band + " GHz  " + span_words(radio["freqs"]), band_color(band), True))
+        elif radio["freqs"] or radio.get("last"):
+            # A radio that rests between slices, for the connection it carries, keeps the words of its last one.
+            freqs = radio["freqs"] or radio["last"]
+            band = band_of(freqs[0])
+            out.append((name, band + " GHz  " + span_words(freqs), band_color(band), True))
         else:
             out.append((name, "Starting", MUTED, False))
     blue = (survey or {}).get("bluetooth")

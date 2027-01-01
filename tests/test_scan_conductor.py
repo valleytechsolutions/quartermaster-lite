@@ -227,3 +227,13 @@ def test_a_channel_still_on_the_air_is_not_given_to_another_radio():
     c.set_radio("a", able([2412]), now=.1)
     c.set_radio("b", able([5180]), now=.2)
     assert c.next("b", .2) is None
+
+
+def test_the_last_slice_stays_known_while_a_radio_rests():
+    c = Conductor()
+    c.set_radio("a", {2412: {}, 2437: {}}, duty=0.5)
+    piece = c.next("a", 0.0)
+    c.done(piece, 1.0, seconds=1.0)
+    assert c.next("a", 1.5) is None
+    radio = c.status(1.5)["radios"]["a"]
+    assert radio["freqs"] == [] and radio["last"] == list(piece.freqs)

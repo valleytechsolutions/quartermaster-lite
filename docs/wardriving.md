@@ -34,6 +34,13 @@ sudo update-alternatives --set regulatory.db /lib/firmware/regulatory.db-upstrea
 sudo reboot
 ```
 
+## USB monitor mode
+
+A USB adapter that only listens (Deep scan, shown as `qmmon0`) no longer scans and finds far fewer networks. From 0.1.7 on
+it is always a spare one: the apps never take the last USB adapter for a band, whatever **Settings → USB monitor mode** says.
+In 0.1.6, **All USB** and **Debug all USB** took the only tri-band adapter, which also switched off 6 GHz. Off finds the most
+networks.
+
 ## The channel picture
 
 Wardrive and Recon show every channel as a bar: green for 2.4 GHz, cyan for 5 GHz and violet for 6 GHz in the Dark theme.
@@ -66,5 +73,5 @@ Wi-Fi code is real; the radios and the air are simulated. The share of passed ac
 | Channel hopping, 5 channels a second | 46% | not measured |
 
 These numbers compare schedules under equal conditions. They are not a measurement on a TypixDeck, and no side-by-side
-drive against Kismet or a CardputerZero has been made with 0.1.6 yet. A fair comparison needs the same receivers,
+drive against Kismet or a CardputerZero has been made yet. A fair comparison needs the same receivers,
 antennas, route, time and GPS conditions.
