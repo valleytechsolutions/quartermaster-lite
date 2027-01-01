@@ -18,6 +18,8 @@ from qmradio.conductor import Conductor, band as band_of_freq
 
 SYS_NET = Path("/sys/class/net")
 CONNECTED_DUTY = 0.6          # the radio that carries this device's own connection rests between slices
+SPARED_DUTY = 0.3             # and rests more when another radio is free to do the work
+RECONNECT = 20.0              # seconds a radio that lost its connection is left alone to find it again
 MAX_WAIT = 12.0
 GIVE_UP = 3                   # slices without an answer before the status says so
 QUEUE = 200
@@ -99,6 +101,7 @@ class Radio:
         self.error, self.outcome, self.sweeps, self.seconds = "", "unverified", 0, None
         self.channels, self.seen_rules, self.read_at = {}, None, -1e9
         self.silent = 0
+        self.carried, self.left_alone = False, None      # had a connection at the last look, and until when to wait
         self.harvests = 0
 
     def _read(self, name, default=""):
@@ -185,6 +188,22 @@ class TurboFleet:
                 thread.start()
         self.events.wake()
 
+    def _duty(self, radio):
+        if not radio.connected:
+            return 1.0
+        with self.lock:
+            others = [r for r in self.radios.values() if r is not radio and not r.error]
+        return SPARED_DUTY if any(not r.connected for r in others) else CONNECTED_DUTY
+
+    def _reconnecting(self, radio):
+        """Whether the system needs this radio for itself: it has just lost its connection, and looks for it. Once
+        that took too long, as on a drive away from home, the radio scans like any other."""
+        connected, now = radio.connected, self.clock()
+        if connected != radio.carried:
+            radio.carried, radio.read_at = connected, -1e9
+            radio.left_alone = None if connected else now + RECONNECT
+        return radio.left_alone is not None and now < radio.left_alone
+
     def space(self, interface, seconds):
         self.spacing[interface] = seconds
 
@@ -204,10 +223,11 @@ class TurboFleet:
         wanted = {f: {"passive": info["passive"]} for f, info in found.items() if not info["off"] and
                   2400 < f < 7126 and (not only or band_of_freq(f) in only) and
                   (self.bands is None or band_of_freq(f) in self.bands)}
+        duty = self._duty(radio)
         with self.lock:
             if radio.gone.is_set():
                 return
-            self.conductor.set_radio(radio.interface, wanted, CONNECTED_DUTY if radio.connected else 1.0, self.clock())
+            self.conductor.set_radio(radio.interface, wanted, duty, self.clock())
         if not wanted:
             radio.error = "Linux allows this radio no channels"
         elif radio.error.startswith("Linux allows"):
@@ -267,6 +287,9 @@ class TurboFleet:
 
     def _turn(self, radio, link):
         """One slice. True when the radio did its work."""
+        if self._reconnecting(radio):
+            radio.gone.wait(0.25)
+            return True
         self._channels(radio, link)
         piece = self.conductor.next(radio.interface, self.clock())
         if piece is None:
