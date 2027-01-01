@@ -86,3 +86,9 @@ def test_readiness_uses_hackrf_identity_without_opening_radio_or_requiring_rtl(p
     panel.sticks = None
     panel.cfg["adsb_hackrf_serial"] = "f" * 32
     assert not aircraft_controls.sky_ready(panel)[0]
+
+
+def test_settings_offer_only_the_receivers_lite_can_start():
+    rows = [row[0] for row in HandheldSettings().items]
+    assert rows.count("adsb_source") == rows.count("adsb_hackrf_serial") == 1
+    assert "adsb_adsbee_serial" not in rows

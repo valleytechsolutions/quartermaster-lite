@@ -13,7 +13,7 @@ from qmlite import battery, boot, display, render, touch
 def test_pinned_quartermaster_is_the_one_imported():
     import quartermaster
     assert str(qmlite.VENDOR) in quartermaster.__file__
-    assert quartermaster.__version__ == "1.5.15"
+    assert quartermaster.__version__ == "1.5.19"
 
 
 def test_fit_keeps_proportions():
