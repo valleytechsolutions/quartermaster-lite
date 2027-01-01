@@ -1,7 +1,7 @@
-# Install Quartermaster Typix 0.1.5 preview 1
+# Install Quartermaster Typix 0.1.6 preview 1
 
 For the **standard TypixDeck** with its working manufacturer OS and desktop. The
-tested system is a TypixDeck CM4 running 64-bit Debian 13. Keep the manufacturer's
+0.1.5 preview was tested on a TypixDeck CM4 running 64-bit Debian 13. Keep the manufacturer's
 display, touch, USB audio and battery support installed. This application package
 does not replace the OS or flash either controller's firmware.
 
@@ -13,31 +13,31 @@ and paste this complete block:
 ```sh
 (
   set -eu
-  mkdir -p "$HOME/Downloads/quartermaster-typix-0.1.5"
-  cd "$HOME/Downloads/quartermaster-typix-0.1.5"
-  release='https://github.com/valleytechsolutions/quartermaster-lite/releases/download/v0.1.5-typix-preview.1'
-  curl --fail --location --retry 3 "$release/quartermaster-typix_0.1.5.preview1_all.deb" -o quartermaster-typix_0.1.5.preview1_all.deb
+  mkdir -p "$HOME/Downloads/quartermaster-typix-0.1.6"
+  cd "$HOME/Downloads/quartermaster-typix-0.1.6"
+  release='https://github.com/valleytechsolutions/quartermaster-lite/releases/download/v0.1.6-typix-preview.1'
+  curl --fail --location --retry 3 "$release/quartermaster-typix_0.1.6.preview1_all.deb" -o quartermaster-typix_0.1.6.preview1_all.deb
   curl --fail --location --retry 3 "$release/SHA256SUMS.txt" -o SHA256SUMS.txt
   sha256sum --check SHA256SUMS.txt
-  sudo apt install ./quartermaster-typix_0.1.5.preview1_all.deb
+  sudo apt install ./quartermaster-typix_0.1.6.preview1_all.deb
   sudo quartermaster-typix-setup-user "$USER"
   quartermaster-typix --version
 )
 ```
 
 If `curl` is unavailable, download the package and `SHA256SUMS.txt` from the
-[release page](https://github.com/valleytechsolutions/quartermaster-lite/releases/tag/v0.1.5-typix-preview.1)
+[release page](https://github.com/valleytechsolutions/quartermaster-lite/releases/tag/v0.1.6-typix-preview.1)
 using the browser, then run the verification and installation commands from that
 download directory. Stop if checksum verification fails.
 
 The GitHub asset uses `.preview1` in its filename. The installed Debian package
-version remains `0.1.5~preview1`; this preserves preview upgrade ordering.
+version remains `0.1.6~preview1`; this preserves preview upgrade ordering.
 
 On first installation, log out of the desktop and log back in so the added radio
 and USB group memberships take effect. Open **Quartermaster Typix** from the
 application menu. The command is `quartermaster-typix`; use `quartermaster-typix
---window` for a resizable window. The expected version is **Typix 0.1.5**, using
-the **Quartermaster 1.5.12** core.
+--window` for a resizable window. The expected version is **Typix 0.1.6**, using
+the **Quartermaster 1.5.15** core.
 
 An `_apt` notice about a package in a private Downloads directory concerns access
 to that local file. Check that installation finished and the version command
@@ -46,18 +46,15 @@ the application.
 
 ## First drive
 
-1. Choose the actual radio country when prompted.
+1. Choose the actual radio country when prompted. Linux keeps 6 GHz off without it.
+   **Hardware** then shows **Channels for country** with your country.
 2. Attach a supported GPS and Wi-Fi receiver. Open **Hardware** to check detection.
    A tri-band adapter, supporting driver and permitted channels are required for
    6 GHz reception. Tap a host adapter to choose an optional band subset.
 3. In **Settings**, review the enabled alert categories, tones and volume. Use
    **Device health & audio → Preview alert sound** and confirm audible playback.
    A preview does not generate a detection card or record.
-4. Keep Auto for full assigned sweeps, or select **Popular + full sweeps** for
-   more frequent visits to locally learned channels with regular full sweeps.
-   This trades less frequent quiet-channel visits for faster popular-channel
-   revisits; it does not force driver dwell or guarantee more discoveries.
-5. Start Wardrive. Located recording waits for a usable GPS fix. Watch the Wi-Fi,
+4. Start Wardrive. Located recording waits for a usable GPS fix. Watch the Wi-Fi,
    Bluetooth and logged-row counters. Finish with **Stop + save**.
 
 Saved settings and logs live under
@@ -75,7 +72,7 @@ shortcuts are configurable in Settings. The keyboard's top-row hardware function
 remain with the device firmware; the optional app-key bank is separate and is not
 flashed by this package.
 
-The [Typix guide and animated gallery](https://github.com/valleytechsolutions/quartermaster-lite/blob/feature/typixdeck/docs/typixdeck.md)
+The [Typix guide and animated gallery](https://github.com/valleytechsolutions/quartermaster-lite/blob/main/docs/typixdeck.md)
 describe the controls, audio route and physical checks. CM5, other OS builds,
 complete hotplug/recovery coverage and sustained moving-route performance remain
 preview acceptance items. Do not flash a Hackberry image onto a TypixDeck.

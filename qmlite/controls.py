@@ -1,19 +1,19 @@
 """Direct controls for the handheld. All collection and alert actions stay in the core."""
 
 from quartermaster.alerts import drive_watch, recon, tones
-from quartermaster.ui.gfx import GOLD, GREEN, LINE, MUTED, RED, SURFACE, SURFACE_2, TEXT
+from quartermaster.ui.gfx import GOLD, GREEN, MUTED, RED, TEXT
 from quartermaster.ui.keys import Key
 from quartermaster.ui.screens import supported_alerts
 from quartermaster.ui.screens.dialogs import Confirm, Picker, TextInput
 from quartermaster.ui.recon_screens import AlertTypes, Categories
-from qmlite import editing
+from qmlite import editing, live
 
 NATIVE = (Confirm, TextInput, AlertTypes, Categories)
 
 
 def button(ui, c, box, label, action, color=GOLD):
     x, y, right, bottom = box
-    c.rect(box, fill=SURFACE_2, outline=color, radius=10)
+    live.card(c, box, None if color == MUTED else color, color == GOLD, weight=1, radius=12)
     c.text(((x + right) / 2, (y + bottom) / 2), label, ui.small, color,
            width=right - x - 16, anchor="mm")
     ui.callback(box, action)
@@ -26,7 +26,7 @@ def send(screen, app, name):
 
 def render(ui, c, app, screen):
     if isinstance(screen, Confirm):
-        c.rect((24, 112, 696, 600), fill=SURFACE, outline=LINE, radius=18)
+        live.card(c, (24, 112, 696, 600), radius=18)
         c.text((48, 140), screen.title, ui.title, TEXT, width=624)
         lines = c.wrap(screen.detail, 624, ui.body)
         if screen.extra:
@@ -46,7 +46,7 @@ def render(ui, c, app, screen):
                 c.rect((left - 3, 507, left + width + 3, 573), outline=GOLD, radius=12)
     elif isinstance(screen, TextInput):
         c.text((26, 100), screen.title, ui.title, TEXT, width=668)
-        c.rect((24, 156, 696, 224), fill=SURFACE, outline=GOLD, radius=12)
+        live.card(c, (24, 156, 696, 224), GOLD, radius=12)
         editing.field(ui, c, screen)
         for i, line in enumerate(c.wrap(screen.hint, 668, ui.small)[:3]):
             c.text((26, 244 + i * 25), line, ui.small, MUTED)
@@ -86,7 +86,7 @@ def alert_list(ui, c, app, screen):
     for offset, name in enumerate(names[screen.top:screen.top + screen.VISIBLE]):
         index = screen.top + offset
         y = 142 + offset * step
-        c.rect((16, y, 678, y + step - 9), fill=SURFACE, outline=LINE, radius=12)
+        live.card(c, (16, y, 678, y + step - 9), radius=12)
         c.text((30, y + 17), drive_watch.NAMES[name], ui.bold, TEXT, width=464)
         supported = driving or name in recon.CATEGORIES
         def action(key, index=index):

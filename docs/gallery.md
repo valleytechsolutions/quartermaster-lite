@@ -8,7 +8,7 @@ These frames come from Lite's 720 × 720 renderer with synthetic sample data. Th
 | :---: | :---: |
 | [![Dark Home with a gold compass and eight tiles](screens/home.png)](screens/home.png) | [![Light Home with the same tile arrangement](screens/home-light.png)](screens/home-light.png) |
 
-The status card combines battery, GPS and activity indicators. The compass is fixed artwork. The selected tile has a colored border and a key label.
+The header shows battery, GPS and activity. The colored labels are the bands your radios can hear. The compass is fixed artwork. The selected tile has a colored border and a key label.
 
 ## Start and status
 
@@ -36,9 +36,9 @@ The displayed adapter names, bands, networks, addresses and GPS values are fixtu
 
 ## Session and history
 
-| Session summary | Saved logs |
+| Wardrive with the channels at work | Saved logs |
 | :---: | :---: |
-| [![Session totals above a recent activity list](screens/wardrive.png)](screens/wardrive.png) | [![Sample log list with an example upload error](screens/logs.png)](screens/logs.png) |
+| [![Totals, channels by band, radios and the devices heard last](screens/wardrive.png)](screens/wardrive.png) | [![Sample log list with an example upload error](screens/logs.png)](screens/logs.png) |
 
 The saved log example includes an upload error so you can see how Lite presents a status message. The counts and dates are illustrative.
 

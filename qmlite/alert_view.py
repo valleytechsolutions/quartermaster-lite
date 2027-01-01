@@ -1,4 +1,4 @@
-"""Cardputer alert semantics, laid out for Typix without owning detection or audio."""
+"""Cardputer alert semantics, laid out for a touch screen without owning detection or audio."""
 
 from dataclasses import dataclass
 from functools import lru_cache
@@ -71,6 +71,11 @@ class Pulse:
     def pose(self, now):
         age = max(0.0, now - self.started)
         return int(age * 4) % 4 if age < source.BLINK_SECONDS else 2
+
+    size = (64, 64)
+
+    def frame(self, now):
+        return self.draw(self.pose(now))
 
     def draw(self, pose):
         return tile(self.ink, self.fill, pose)
