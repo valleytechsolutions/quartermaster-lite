@@ -4,6 +4,7 @@ from PIL import Image
 from qmlite import editing, hidpi
 from qmlite.touch import LiteInput
 from quartermaster.ui import app as core, icons, screens
+from quartermaster.system.clock_health import ClockHealth
 from quartermaster.ui.screens.dialogs import Picker
 from qtypix.render import Standby, TypixUI
 from qtypix.settings import TypixSettings
@@ -28,6 +29,8 @@ class TypixApp(UpdateApp, HistoryApp, ReportApp, RecordApp, ScanApp, core.App):
         self.utilities = None
         scan_drive.install(core)
         super().__init__(*args, **kwargs)
+        if self.clock_health is None:
+            self.clock_health = ClockHealth()       # the System clock page that Logs leads to needs it
         from qtypix.audio import install
         install(self.player)
         self._shade = Image.new("RGBA", hidpi.ScaledCanvas().image.size, (0, 0, 0, 170))

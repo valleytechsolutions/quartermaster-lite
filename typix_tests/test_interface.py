@@ -490,3 +490,38 @@ def test_recon_banner_preserves_confidence_signal_and_group_count(app, drawn, mo
     assert "RECON ALERT" in words and "+2" in words and "-65 dBm" in words
     assert "Example" in words and "Quiet 10 min" not in words
     assert "alert_pulse" in image.info
+
+
+def test_logs_leads_to_the_system_clock(app):
+    from quartermaster.ui.screens.system_clock import SystemClock
+    app.open("Logs")
+    app.screen.handle(Key("I", "i"), app)
+    assert isinstance(app.screen, SystemClock)
+    app.compose()
+
+
+@pytest.mark.parametrize("row", ["typix_shortcuts", "typix_health"])
+def test_space_opens_the_typix_settings_and_arrows_do_nothing(app, row):
+    app.open("Settings")
+    page = app.screen
+    page.index = next(i for i, item in enumerate(page.items) if item[0] == row)
+    for name in ("LEFT", "RIGHT"):
+        page.handle(Key(name), app)
+        assert app.screen is page
+    page.handle(Key("SPACE"), app)
+    assert app.screen is not page
+    app.compose()
+
+
+def test_a_language_read_from_the_right_can_be_drawn(app):
+    from PIL import features
+    from quartermaster.system import language
+    if not features.check_feature("raqm"):
+        pytest.skip("this Pillow cannot shape text, so Settings does not offer the language")
+    language.set_language("ar")
+    try:
+        for name in ("Settings", "Logs", "Node"):
+            app.open(name)
+            app.compose()
+    finally:
+        language.set_language("en")

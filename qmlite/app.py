@@ -8,6 +8,7 @@ from quartermaster.ui import app as qm_app, icons, screens
 from quartermaster.ui.app import App
 
 from qmlite import aircraft_controls, appliance, audio, controls, editing, hackrf_aircraft, hidpi, preferences, utilities
+from quartermaster.system.clock_health import ClockHealth
 from quartermaster.ui.screens.dialogs import Picker
 from qmlite.touch import LiteInput
 from qmlite.render import LiteUI
@@ -56,6 +57,8 @@ class LiteApp(UpdateApp, HistoryApp, ReportApp, RecordApp, ScanApp, App):
         self._audio_busy = False
         scan_drive.install(qm_app)
         super().__init__(*args, **kwargs)
+        if self.clock_health is None:
+            self.clock_health = ClockHealth()       # the System clock page that Logs leads to needs it
         aircraft_controls.install()
         for key in hackrf_aircraft.SETTINGS:
             self.cfg.setdefault(key, preferences.config.DEFAULTS[key])

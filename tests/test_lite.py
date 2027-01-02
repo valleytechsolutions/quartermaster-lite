@@ -290,3 +290,25 @@ def test_a_newer_install_restarts_as_lite(monkeypatch):
     entry.restart(["--no-splash"])
     assert seen["args"][1:] == ["-m", "qmlite", "--no-splash"]
     assert os.path.isdir(os.path.join(seen["dir"], "qmlite"))
+
+
+@pytest.mark.parametrize("code", ["ar", "fa", "hi", "bn", "zh-Hans-CN"])
+def test_a_core_screen_is_drawn_in_every_script(monkeypatch, code):
+    """Arabic and Persian stopped every screen that Lite takes from the core, and the others had no letters there."""
+    from PIL import features
+    from quartermaster.system import language
+    from quartermaster.ui import gfx
+    from qmlite import hidpi
+    if not features.check_feature("raqm"):
+        pytest.skip("this Pillow cannot shape text, so Settings does not offer the language")
+    drawn, stamp = [], hidpi._stamp
+    monkeypatch.setattr(hidpi, "_stamp", lambda face, text, *args: (drawn.append((face.path, args[-2])), stamp(face, text, *args))[1])
+    language.set_language(code)
+    try:
+        canvas = hidpi.ScaledCanvas()
+        canvas.text((10, 10), language.message("Settings"), gfx.font("bold", 11))
+    finally:
+        language.set_language("en")
+    assert "QuartermasterUI" in str(drawn[0][0])                # the font that has the letters
+    assert drawn[0][1] == ("rtl" if code in ("ar", "fa") else None)
+    assert canvas.image.getbbox() and len(canvas.image.getcolors(9999)) > 2
