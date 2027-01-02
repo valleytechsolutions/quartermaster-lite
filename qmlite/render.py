@@ -574,6 +574,8 @@ class LiteUI:
         under = next(s for s in reversed(app.stack) if not isinstance(s, screens.Modal))
         modal = screen is not under
         title = screen.title if isinstance(screen, (Picker,) + controls.NATIVE) else getattr(under, "short_title", "") or under.title or "Quartermaster"
+        if title == "MESH LOGS":
+            title = "LoRa Logs"
         self.header(c, app, "Quartermaster" if isinstance(screen, screens.Home) else title.title()
                     if title.isupper() else title, back=modal or not isinstance(screen, screens.Home))
         if self.native(screen, app) and (not modal or isinstance(screen, (Picker,) + controls.NATIVE)):

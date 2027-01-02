@@ -16,6 +16,12 @@ the GPS or the system clock knows the time.
 WDGWars puts a mesh node on its map where the node says it is, so it gets only nodes that sent their position. Wardrift
 gets every node. Neither site takes raw LoRa packets.
 
+## Their own tabs in Logs
+
+**Logs** has a tab for **Aircraft** and one for **LoRa**. Each row says when the log was started, how many aircraft or nodes
+it holds, how many of those are mapped, whether it comes from listening or from a wardrive, for how long it ran, and where
+it was uploaded. Tap a row for its report. **Upload all** sends the logs of the tab you are on.
+
 ## Settings
 
 - **Save what screens hear**: off keeps the Aircraft and LoRa screens for looking only. Wardrives still save.
