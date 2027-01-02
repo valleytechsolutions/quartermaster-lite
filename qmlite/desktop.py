@@ -20,8 +20,10 @@ def configure():
             super().__init__(path=path, connect=connect)
 
     helper_client.Client = DesktopClient
-    helper_client.PI_WORDS.update(missing="Lite radio helper missing. Install the desktop .deb package.",
-                                  no_group="Run quartermaster-lite-setup-user, then log out and back in.")
+    # The node modes read WORDS, everything else PI_WORDS.
+    for words in (helper_client.WORDS, helper_client.PI_WORDS):
+        words.update(missing="Lite radio helper missing. Install the desktop .deb package.",
+                     no_group="Run quartermaster-lite-setup-user, then log out and back in.")
 
 
 class AlreadyRunning(Exception):

@@ -133,6 +133,8 @@ class LiteUI:
             return (lost, AMBER, True) if app.drive.waiting else ("REC " + clock(app.drive.elapsed()), RED, True)
         if getattr(app, "recon_running", False):
             return "RECON", CYAN, True
+        if app.node_mode():
+            return "6G NODE", GREEN, True
         return ("GPS", GREEN, False) if fix.get("valid") else (lost, AMBER, False)
 
     def _battery(self, c, x, y, level, color):
@@ -813,7 +815,8 @@ class LiteUI:
             for row, _ in enumerate(app.log_files()[screen.top:screen.top + screen.VISIBLE]):
                 bind(4, screen.LIST_TOP + row * 17, 315, 16, "index", screen.top + row)
         else:
-            from quartermaster.ui import node_screen, lora_screens
+            from quartermaster.nodes import jcmk
+            from quartermaster.ui import jcmk_screen, node_screen, lora_screens
             from quartermaster.ui.screens.settings import IgnoreList
             from quartermaster.ui.screens.uploads import Keys, accounts
             listed = (recon_screens.MyAlerts, recon_screens.SkipList, recon_screens.DriveAlerts, IgnoreList)
@@ -825,6 +828,15 @@ class LiteUI:
             elif isinstance(screen, node_screen.NodeMenu):
                 for row in range(len(node_screen.ENTRIES)):
                     bind(4, TOP + 1 + row * node_screen.ROW, 315, node_screen.ROW - 2, "index", row)
+            elif isinstance(screen, jcmk_screen.JcmkNode):
+                if app.jcmk.state == jcmk.PAIRING:
+                    # The same window on the list that the screen draws. A tap names a core, never a row.
+                    addresses = [address for address, _ in app.jcmk.cores()]
+                    at = addresses.index(screen.chosen) if screen.chosen in addresses else 0
+                    shown = jcmk_screen.VISIBLE
+                    first = max(0, min(at - shown + 1, len(addresses) - shown))
+                    for row, address in enumerate(addresses[first:first + shown]):
+                        bind(4, TOP + 38 + row * 17, 315, 15, "chosen", address)
             elif isinstance(screen, Keys):
                 for row in range(len(accounts.FIELDS) + 1):
                     bind(4, TOP + row * 17, 315, 16, "index", row)

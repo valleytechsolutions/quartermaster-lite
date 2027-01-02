@@ -42,8 +42,10 @@ def main(argv=None):
     from qmrecord import options, pipe
     from qmupdate import page as update_page
 
-    helper_client.PI_WORDS.update(missing="Typix radio helper missing. Install the Typix .deb package.",
-                                  no_group="Run quartermaster-typix-setup-user, then log out and back in.")
+    # The node modes read WORDS, everything else PI_WORDS.
+    for words in (helper_client.WORDS, helper_client.PI_WORDS):
+        words.update(missing="Typix radio helper missing. Install the Typix .deb package.",
+                     no_group="Run quartermaster-typix-setup-user, then log out and back in.")
     profile.install_serial_filter(hardware)
     options.install()
     cfg = config.load()
