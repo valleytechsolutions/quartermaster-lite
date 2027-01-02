@@ -33,6 +33,7 @@ def main(argv=None):
     from quartermaster.system.power import Rails
     from quartermaster.ui.app import HardwareWatch
     from quartermaster.lora import sx1262
+    from qmlite import alert_tones
     from qmlite.desktop import Instance, AlreadyRunning
     from qmlite.touch import Gestures, open_input
     from qtypix.display import SdlDisplay
@@ -46,6 +47,7 @@ def main(argv=None):
                                   no_group="Run quartermaster-typix-setup-user, then log out and back in.")
     profile.install_serial_filter(hardware)
     options.install()
+    alert_tones.install()
     cfg = config.load()
     update_page.remember(cfg, config)
     if cfg.get("gps_source", "auto").startswith("/dev/") and profile.management_port(cfg["gps_source"], hardware):
