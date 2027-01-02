@@ -599,6 +599,8 @@ def what_was_here(app, screen, area, x, y):
     # The chart keeps 8 pixels below the route free for its legend.
     right, down = x - (area[0] + area[2]) / 2, y - (area[1] + area[3]) / 2 + 8
     places = [point for line in screen.report["more"]["route"] for point in line]
+    if not places:                  # only alerts are on this map
+        return app.toast("The rows of this log hold no place", AMBER)
     place = at_pixel(center, per_pixel, right, down)
     near = min(places, key=lambda point: reading.distance_m(point[:2], place))
     if reading.distance_m(near[:2], place) > max(100, 40 * per_pixel):

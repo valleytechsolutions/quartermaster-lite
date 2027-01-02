@@ -234,3 +234,26 @@ def test_a_page_is_drawn_quickly(app):
             app.dirty = True
             app.compose()
         assert (time.perf_counter() - start) / 3 < .25, tab
+
+
+def test_a_map_with_only_alerts_can_be_tapped(app):
+    page = open_log(app, app.drive_log)
+    page.report = dict(page.report, more=dict(page.report["more"], route=[]))
+    page.choose(tab="Drive")
+    app.compose()
+    area, name = next((box, name) for box, name in app.lite.targets if name.startswith("SPOT_"))
+    app.lite.callbacks[name]((area[0] + area[2]) // 2, (area[1] + area[3]) // 2)
+    assert app.screen is page and "no place" in app.toast_text
+
+
+def test_logs_leads_to_the_system_clock(tmp_path, monkeypatch):
+    from quartermaster.ui.screens.system_clock import SystemClock
+    monkeypatch.setattr(tones, "find_player", lambda: None)
+    monkeypatch.setattr(samples, "App", LiteApp)
+    display = samples.Display()
+    display.profile = "lite"                # as the real display says, unlike the samples' own
+    app = samples.build(tmp_path, display)
+    app.open("Logs")
+    press(app, "I")
+    assert isinstance(app.screen, SystemClock)
+    app.shutdown()

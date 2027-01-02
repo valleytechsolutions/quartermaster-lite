@@ -15,7 +15,7 @@ import math
 
 from PIL import Image, ImageFont
 
-from quartermaster.ui import gfx
+from quartermaster.ui import gfx, textlayout
 
 K = 720 / 320
 CARD_H = 170
@@ -136,16 +136,21 @@ class ScaledCanvas(gfx.Canvas):
         self.draw = ScaledDraw(self.real_draw, self.k)
         self._native = set()
 
-    def put(self, xy, text, f, fill=gfx.TEXT, anchor="la"):
-        """Text at the anchor, drawn once at the real size and pasted from then on, as Quartermaster does."""
+    def put(self, xy, text, f, fill=gfx.TEXT, anchor="la", *, direction=None):
+        """Text at the anchor, drawn once at the real size and pasted from then on, as Quartermaster does.
+
+        The font that has the letters, and the way they are read, are chosen as Quartermaster chooses them."""
+        direction = direction or textlayout.ui_direction(text)
         text = gfx.one_line(text)
+        f, language = textlayout.resolve(f, text)
         x, y = xy[0] * self.k, xy[1] * self.k
         face = big(f, self.k)
         fx, fy = math.modf(x)[0], math.modf(y)[0]
         if fx < 0 or fy < 0 or not isinstance(face, ImageFont.FreeTypeFont):
-            self.real_draw.text((x, y), text, font=face, fill=fill, anchor=anchor)
+            self.real_draw.text((x, y), text, font=face, fill=fill, anchor=anchor,
+                                **textlayout.options(direction, language))
             return
-        stamp = _stamp(face, text, anchor, round(fx, 1), round(fy, 1))
+        stamp = _stamp(face, text, anchor, round(fx, 1), round(fy, 1), direction, language)
         if stamp:
             mask, dx, dy = stamp
             self.real_draw.bitmap((int(x) + dx, int(y) + dy), mask, fill)

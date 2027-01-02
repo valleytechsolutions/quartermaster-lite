@@ -35,11 +35,9 @@ class TypixSettings(Settings):
             if not key.repeat and key.name in ("ENTER", "SPACE"):
                 app.open_updates()
             return True
-        if key == "ENTER" and name == "typix_shortcuts":
-            app.push(ShortcutSettings())
-            return True
-        if key == "ENTER" and name == "typix_health":
-            app.push(DeviceHealth())
+        if name in ("typix_shortcuts", "typix_health") and key.name in ("ENTER", "SPACE", "LEFT", "RIGHT"):
+            if not key.repeat and key.name in ("ENTER", "SPACE"):
+                app.push(ShortcutSettings() if name == "typix_shortcuts" else DeviceHealth())
             return True
         return super().handle(key, app)
 
