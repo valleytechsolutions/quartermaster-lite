@@ -2,7 +2,7 @@
 
 import threading
 
-from qmradio import country, drive
+from qmradio import country, drive, node
 
 # Settings of the older scanner. They change nothing while the scan service works, so they are not offered then.
 OLDER = frozenset(("wifi_channel_priority", "direct_scan", "radio_tuning", "deep_scan_all"))
@@ -16,6 +16,12 @@ class ScanApp:
     scan_guess = False           # it came from the time zone: nobody has chosen yet
     scan_problem = None          # None until asked, "" when the service works, else why it does not
     _country_busy = False
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.node_country = node.NodeCountry(self.cfg)
+        for link in (self.biscuit, self.jcmk):
+            self.node_country.attach(link)
 
     def apply_country(self, say=False):
         """Ask Linux for the country on a thread of its own. Without it every 6 GHz channel stays switched off."""

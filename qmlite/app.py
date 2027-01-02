@@ -89,8 +89,9 @@ class LiteApp(UpdateApp, RecordApp, ScanApp, App):
                     value = hackrf_aircraft.hackrf.serial_number(value)
                 except ValueError:
                     return
-        if key == "country" and (self.wardriving or self.recon_running or getattr(self, '_region_busy', False)):
-            self.toast("Stop collection before changing the radio country.")
+        if key == "country" and (self.wardriving or self.recon_running or self.node_mode() or getattr(self, '_region_busy', False)):
+            self.toast("Stop the 6 GHz node before changing the radio country." if self.node_mode() else
+                       "Stop collection before changing the radio country.")
             return
         super().change(key, value)
         if key == "country" and self.utilities is not None:

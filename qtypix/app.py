@@ -55,8 +55,9 @@ class TypixApp(UpdateApp, RecordApp, ScanApp, core.App):
             return super().open(name)
 
     def change(self, key, value):
-        if key == "country" and (self.wardriving or self.recon_running):
-            self.toast("Stop collecting before changing the radio country.")
+        if key == "country" and (self.wardriving or self.recon_running or self.node_mode()):
+            self.toast("Stop the 6 GHz node before changing the radio country." if self.node_mode() else
+                       "Stop collecting before changing the radio country.")
             return
         super().change(key, value)
 

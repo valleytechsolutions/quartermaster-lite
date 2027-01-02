@@ -106,6 +106,8 @@ class TypixUI(LiteUI):
             return "REC  " + clock(app.drive.elapsed()), RED, True
         if app.recon_running:
             return "RECON ACTIVE", CYAN, True
+        if app.node_mode():
+            return "6 GHZ NODE ON", GREEN, True
         return ("GPS FIX", GREEN, False) if fix.get("valid") else ("GPS SEARCHING", AMBER, False)
 
     def chrome(self, c, app, modal, drive_state=None):
@@ -142,7 +144,8 @@ class TypixUI(LiteUI):
         for index, (name, icon) in enumerate(NAV):
             y = 90 + index * 62
             active, label = name == section, "Nodes" if name == "Node" else name
-            busy = (name == "Wardrive" and app.wardriving) or (name == "Recon" and app.recon_running)
+            busy = (name == "Wardrive" and app.wardriving) or (name == "Recon" and app.recon_running) or \
+                (name == "Node" and bool(app.node_mode()))
             ink = MUTED if modal else GOLD if active else TEXT
             if active and not modal:
                 live.card(c, (10, y, 190, y + 53), GOLD, True, radius=12, weight=1)
@@ -150,7 +153,7 @@ class TypixUI(LiteUI):
             live.icon(c, icon, 26, y + 15, 24, MUTED if modal else GOLD if active else MUTED)
             c.put((64, y + 27), label, self.small, ink, "lm")
             if busy:
-                live.dot(c, 174, y + 27, RED if name == "Wardrive" else CYAN, 8, True)
+                live.dot(c, 174, y + 27, {"Wardrive": RED, "Node": GREEN}.get(name, CYAN), 8, True)
             if not modal:
                 self.callback((10, y, 190, y + 53), lambda name=name: app.navigate(name))
         c.line((24, 656, 176, 656), fill=LINE)

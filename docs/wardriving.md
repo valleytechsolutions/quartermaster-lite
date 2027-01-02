@@ -49,6 +49,22 @@ sudo update-alternatives --set regulatory.db /lib/firmware/regulatory.db-upstrea
 sudo reboot
 ```
 
+## Be a 6 GHz node for a Biscuit or a Dual Band Wardriver
+
+**Nodes → Biscuit node** and **Nodes → JCMK node** let this device scan 6 GHz for another wardriver, which logs everything with
+its own GPS. They are Quartermaster's own modes, and the [Biscuit node](https://github.com/valleytechsolutions/Quartermaster/blob/main/docs/guide/biscuit.md)
+and [JCMK node](https://github.com/valleytechsolutions/Quartermaster/blob/main/docs/guide/jcmk.md) guides apply here too. You need a
+USB adapter with an MT7921AU or MT7925U chip, such as the ALFA AWUS036AXM, that is not connected to a network.
+
+- **Biscuit** (firmware v1.7.0 or newer): set it to **Extended** node mode, start the node here, then search for nodes in the
+  Biscuit manager app and add this one. It shows as a Pager. Start the wardrive on the Biscuit.
+- **Dual Band Wardriver** (firmware v2.4.1 or newer): set it to **Core** mode with **ESP-NOW encryption off** and start the node
+  here. The cores that answer are listed: tap yours. Later starts join it again, and **New core** in the menu forgets it.
+
+On a touch screen, **Start node**, **Stop node** and **New core** are in the menu at the top of the page. The app applies your
+country before a node starts and puts it back while the node runs, as in a drive. One node mode runs at a time, and a wardrive or
+Recon waits until it is stopped.
+
 ## USB monitor mode
 
 A USB adapter that only listens (Deep scan, shown as `qmmon0`) no longer scans and finds far fewer networks. From 0.1.7 on
