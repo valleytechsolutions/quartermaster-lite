@@ -80,11 +80,10 @@ class Capture:
         if self.full or epoch < wigle.MIN_EPOCH:
             return
         try:
+            if self.size >= MAX_BYTES:
+                self._close()           # this packet is the first of the next file
             if self._pcap is None:
                 self._open(epoch)
-            if self.size >= MAX_BYTES:
-                self._close()
-                return
             settings = {"frequency_hz": profile.frequency_hz, "bandwidth_hz": profile.bandwidth_hz,
                         "spreading_factor": profile.spreading_factor, "coding_rate": profile.coding_rate,
                         "sync_word": profile.sync_word}
@@ -105,7 +104,10 @@ class Capture:
             self._line(record)
             self.packets += 1
             self.sync()
-        except (OSError, ValueError):
+        except ValueError:
+            # Not a packet a PCAP can hold. The next one may be.
+            faults.note("Saving raw LoRa packets")
+        except OSError:
             # The mesh log goes on without it.
             faults.note("Saving raw LoRa packets")
             self.full = True
