@@ -63,6 +63,7 @@ class Index:
         self.closed = False
         self._lock = threading.Condition()
         self._asked, self._running, self._thread = {}, None, None
+        self._latest = {}               # who asked: what cancels the last question, until its answer is given
 
     def busy(self):
         return self.app.wardriving or self.app.recon_running
@@ -117,10 +118,10 @@ class Index:
         """Answer on the screen thread with done(found, problem). A newer question of the same screen replaces an older one."""
         cancel = threading.Event()
         with self._lock:
-            if who in self._asked:
-                self._asked.pop(who)[0].set()
-            if self._running and self._running[0] == who:
-                self._running[1].set()
+            self._asked.pop(who, None)
+            if who in self._latest:             # waiting, being worked out, or answered and not given yet
+                self._latest[who].set()
+            self._latest[who] = cancel
             self._asked[who] = cancel, done, question, args, options
             if self._thread is None:
                 self._thread = threading.Thread(target=self._answer, daemon=True, name="history-search")
@@ -149,8 +150,9 @@ class Index:
                 faults.note("History search")
                 problem = "The search failed. See the error log in Settings."
 
-            def deliver(done=done, found=found, problem=problem, cancel=cancel):
+            def deliver(who=who, done=done, found=found, problem=problem, cancel=cancel):
                 if not cancel.is_set():
+                    self._latest.pop(who, None)
                     done(found, problem)
                     self.app.dirty = True
             self.app.call_soon(deliver)
@@ -254,7 +256,7 @@ class History(Asking):
         if self.tab == TABS[0] or self._begun and (self.times() or self.place):
             super().look(app)
         else:
-            self.found = None
+            self.found = self._for = None       # so the same question is asked again after this
 
     def counted(self, found, problem):
         self.totals, self.problem = found, problem

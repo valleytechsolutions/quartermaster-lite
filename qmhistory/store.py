@@ -131,6 +131,7 @@ class Store:
     def ask(self, question, *args, cancelled=None, **options):
         con = self.open(cancelled)
         try:
+            con.execute("BEGIN")            # one picture of the index, also while the reader changes it
             return getattr(self, "_" + question)(con, *args, **options)
         except sqlite3.OperationalError:
             if cancelled is not None and cancelled():
@@ -158,6 +159,7 @@ class Store:
             for log in gone:
                 with con:
                     self._forget(con, log)
+                    self._tidy(con)
             for done, (path, now) in enumerate(todo):
                 progress(done, len(todo))
                 try:
@@ -165,12 +167,14 @@ class Store:
                         if str(path) in known:
                             self._forget(con, known[str(path)][0])
                         self._read(con, path, now, cancelled)
-                except (OSError, UnicodeError) as exc:
+                        if str(path) in known:
+                            self._tidy(con)
+                except (OSError, ValueError, OverflowError, csv.Error) as exc:
+                    # One log that cannot be read must not keep the others out.
                     failed.append((Path(path).name, str(exc)))
             if gone or todo:
                 with con:
-                    con.execute("DELETE FROM names WHERE device IN (SELECT id FROM devices WHERE logs=0)")
-                    con.execute("DELETE FROM devices WHERE logs=0")
+                    self._tidy(con)
                 con.execute("PRAGMA optimize")
             return failed
         finally:
@@ -183,6 +187,12 @@ class Store:
         con.execute("DELETE FROM seen WHERE log=?", (log,))
         con.execute("DELETE FROM logs WHERE id=?", (log,))
         self._count(con)
+
+    @staticmethod
+    def _tidy(con):
+        """Drop the devices that no log holds any more. Together with what removed their rows, so none is ever found."""
+        con.execute("DELETE FROM names WHERE device IN (SELECT id FROM devices WHERE logs=0)")
+        con.execute("DELETE FROM devices WHERE logs=0")
 
     @staticmethod
     def _count(con):
@@ -373,8 +383,11 @@ class Store:
         if start is None:
             return None
         if place is None:
-            before = con.execute("SELECT MAX(last) FROM seen WHERE first<?", (start,)).fetchone()[0]
-            after = con.execute("SELECT MIN(first) FROM seen WHERE first>?", (end,)).fetchone()[0]
+            where, values = _kind(kind, "d")
+            seen = "seen s" + (" JOIN devices d ON d.id=s.device" if where else "")
+            before, after = (con.execute("SELECT %s FROM %s WHERE %s" % (what, seen, " AND ".join([when] + where)),
+                                         [edge] + values).fetchone()[0]
+                             for what, when, edge in (("MAX(s.last)", "s.first<?", start), ("MIN(s.first)", "s.first>?", end)))
             times = [when for when in (before, after) if when is not None]
         else:
             times = [row["first"] for row in self._inside(con, None, None, place, kind) if row["first"] is not None]
