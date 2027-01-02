@@ -213,13 +213,30 @@ def test_a_busy_radio_gives_what_the_other_program_hears(world, fleet):
     assert f.conductor.status(f.clock())["radios"]["wlan1"]["waiting"] == [], "no channel is blamed"
 
 
+def test_a_pause_is_for_a_round_of_all_channels_and_not_for_every_slice(world, fleet):
+    """Quartermaster's pause, and the 8 s its power guard asks for, belong to a sweep of everything a radio hears."""
+    f = fleet(world.plug("wlan1", 4), interval=.5)
+    f.space("wlan1", .5)
+    rests, real = [], Radio.rest
+    try:
+        Radio.rest = lambda radio, seconds: rests.append(seconds)
+        f.start()
+        until(lambda: world.sweeps("wlan1") > 12)
+        f.stop()
+    finally:
+        Radio.rest = real
+    channels = [len(s[1]) for s in world.scans if s[0] == "wlan1"][:len(rests)]
+    assert min(channels) < len(OPEN), "the slices here are smaller than a round"
+    assert rests == [pytest.approx(1.0 * n / len(OPEN)) for n in channels]
+
+
 def test_space_leaves_time_between_scans(world, fleet):
     f = fleet(world.plug("wlan1", 4))
-    f.space("wlan1", .1)
+    f.space("wlan1", 1)
     f.start()
     until(lambda: world.scans)
     time.sleep(.15)
-    assert len(world.scans) <= 3
+    assert len(world.scans) == 1, "its first slice was a good part of all channels, so it rests for that part"
 
 
 def test_the_connected_radio_keeps_its_results_and_rests(world, fleet):

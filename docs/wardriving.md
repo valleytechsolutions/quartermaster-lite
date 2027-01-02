@@ -21,6 +21,8 @@ pinned Quartermaster core.
   earshot after seconds. On foot, or at a red light, the rare channels get more time.
 - 6 GHz access points that a 2.4 or 5 GHz beacon names are looked for next, if no radio has heard them yet.
 - Linux is asked directly over its nl80211 interface. No `iw` process is started for each scan.
+- **Pause between sweeps** is a pause for each round of all channels, as in Quartermaster, and so is the rest an extra
+  adapter gets while USB power runs short. Up to 0.1.11 Lite and Typix took that pause after every few channels.
 - A channel the adapter refuses is set aside on its own and tried again later. The other channels go on.
 - A radio that carries your internet connection scans part of the time, and less when another radio is free. Above about
   7 mph it scans more. After it loses the connection it gets 20 seconds to find it again.
