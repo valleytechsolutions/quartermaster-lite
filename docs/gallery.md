@@ -40,6 +40,8 @@ The displayed adapter names, bands, networks, addresses and GPS values are fixtu
 | :---: | :---: |
 | [![Totals, channels by band, radios and the devices heard last](screens/wardrive.png)](screens/wardrive.png) | [![Sample log list with an example upload error](screens/logs.png)](screens/logs.png) |
 
+A tap on a log opens its [report](reports.md).
+
 The saved log example includes an upload error so you can see how Lite presents a status message. The counts and dates are illustrative.
 
 [Controls](https://github.com/valleytechsolutions/quartermaster-lite/wiki/Controls) · [HackberryPi installation](https://github.com/valleytechsolutions/quartermaster-lite/wiki/Install-on-HackberryPi) · [uConsole installation](https://github.com/valleytechsolutions/quartermaster-lite/wiki/Install-on-uConsole)

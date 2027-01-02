@@ -18,6 +18,7 @@ import qmlite  # noqa: E402
 qmlite.use_vendored()
 sys.path.insert(0, str(qmlite.VENDOR / "tools"))
 import render_screens as qm  # noqa: E402
+import sample_drive  # noqa: E402
 from qmlite import boot, live  # noqa: E402
 from qmlite.app import LiteApp  # noqa: E402
 from quartermaster.alerts import tones  # noqa: E402
@@ -88,7 +89,9 @@ def main():
                 app.push(screen)
                 shot(name)
         app.home()
+        sample_drive.match_tour()
         qm.tour(app, root, shot)
+        sample_drive.tour(app, root, qm.NOW - 3600, shot)
     except Done:
         pass
     finally:
