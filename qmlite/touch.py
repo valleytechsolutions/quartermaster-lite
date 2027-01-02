@@ -161,7 +161,8 @@ class Gestures:
         if abs(dx) < TAP_SLOP and abs(dy) < TAP_SLOP and (self.mouse or at - t0 <= TAP_TIME):
             name = self.hit(x, y)
             if name and name == self.down_target and not self.moved and not self.dragged:
-                out.append(key(name))
+                # A map needs to know where on it the finger was.
+                out.append(Key(name, "%d,%d" % (x, y)) if name.startswith("SPOT_") else key(name))
         return out
 
     def _bar(self, y):

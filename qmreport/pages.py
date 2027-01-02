@@ -21,6 +21,7 @@ from quartermaster.ui.screens.logs import LOG_TYPES, TYPE_NAMES, Logs, drive_mar
 from quartermaster.ui.screens.report import CLASS_COLOR, GRADE_COLOR, LEVEL_COLOR, SIGNAL_NAMES, SIGNAL_TINT, share
 from quartermaster.ui.screens.uploads import headline
 
+from qmhistory.screens import at_pixel
 from qmlite import live
 from qmreport import held, reading
 from qmreport.screens import VIEWS, LogReport, clock_of, span
@@ -127,6 +128,13 @@ def upload_listed(app, files):
 def logs(ui, c, app, screen, box):
     """Every saved log, what it holds and where it went. A tap opens its report."""
     x0, y0, x1, y1 = box
+    search = (x0, y0, x1, y0 + 46)
+    live.card(c, search, radius=14, weight=1)
+    c.draw.ellipse((x0 + 18, y0 + 13, x0 + 31, y0 + 26), outline=c.hue(GOLD), width=3)
+    c.line((x0 + 29, y0 + 25, x0 + 35, y0 + 32), fill=GOLD, width=3)
+    c.text((x0 + 50, y0 + 23), "Search every log by device, or by time and place", BODY, MUTED, width=x1 - x0 - 90, anchor="lm")
+    ui.callback(search, app.open_history)
+    y0 += 56
     files, status = screen.files(app), app.upload_status()
     screen.refresh = 1.0 if status["next_try"] and not status["current"] else 2.0
 
@@ -367,6 +375,12 @@ def network_row(c, x0, x1, y, device, tall=38):
     c.text((x0 + 68, middle), name or device[r.MAC].upper(), BODY, TEXT if name else MUTED, width=right - x0 - 76, anchor="lm")
 
 
+def to_history(ui, app, box, device):
+    """A tap on a network or Bluetooth device shows every time and place it was heard, in every log."""
+    ui.callback(box, lambda: app.open_device(device[reading.MAC], "wifi" if device[reading.SECURITY] else "bluetooth",
+                                             device[reading.FIRST]))
+
+
 def security(ui, c, app, screen, box):
     x0, y0, x1, y1 = box
     r = screen.report
@@ -397,6 +411,7 @@ def security(ui, c, app, screen, box):
     visible = rows_that_fit(screen, len(weak), y1 - first - 6, 38)
     for i, device in enumerate(weak[screen.top:screen.top + visible]):
         network_row(c, x0 + 6, x1 - RAIL, first + i * 38, device)
+        to_history(ui, app, (x0 + 6, first + i * 38, x1 - RAIL, first + i * 38 + 37), device)
     ui.scrollbar(c, screen, len(weak), visible, first, first + visible * 38 - 4)
 
 
@@ -515,6 +530,7 @@ def chart(c, size, lines, spots):
         d.ellipse((x - radius * k, y - radius * k, x + radius * k, y + radius * k), fill=c.hue(color), outline=paper, width=2 * k)
     image = image.resize(size, Image.Resampling.LANCZOS)
     image.info["scale"] = scale_words(per_pixel, 130)
+    image.info["view"] = ((south + north) / 2, base + (west + east) / 2), per_pixel
     return image
 
 
@@ -560,7 +576,10 @@ def journey(ui, c, app, screen, box):
     spots = [(*item["place"], recon_screens.CATEGORY_COLOR.get(item["category"], AMBER), 6) for item in raised]
     area = (x0, y0, x1, first - GAP)
     legend = [(GREEN, "Start"), (TEXT, "End"), (GOLD, "Most found")] + ([(RED, "Alerts")] if raised else [])
-    if not show_chart(c, screen, area, more["route"], spots, legend):
+    if show_chart(c, screen, area, more["route"], spots, legend):
+        c.put((x0 + 18, y0 + 24), "Tap the map to see what was heard there", SMALL, MUTED, "lm")
+        ui.spot(area, lambda x, y: what_was_here(app, screen, area, x, y))
+    else:
         nothing(c, area, "No route", "The rows of this log hold no place.", icon="pin")
     wide = (x1 - x0 - 3 * GAP) // 4
     for i, (label, value) in enumerate(facts):
@@ -569,6 +588,22 @@ def journey(ui, c, app, screen, box):
         c.text((a + 12, b + 17), label, font("monob", 13), MUTED, width=wide - 18, anchor="lm")
         face = font("bold", 20) if c.text_width(value, font("bold", 20)) <= wide - 20 else font("bold", 16)
         c.text((a + 12, b + 41), value, face, TEXT, width=wide - 18, anchor="lm")
+
+
+def what_was_here(app, screen, area, x, y):
+    """Every device of this drive near a tapped spot of its map."""
+    picture = next((picture for key, picture in screen.pictures.items() if key[0] == screen.tab and picture is not None), None)
+    if picture is None:
+        return
+    center, per_pixel = picture.info["view"]
+    # The chart keeps 8 pixels below the route free for its legend.
+    right, down = x - (area[0] + area[2]) / 2, y - (area[1] + area[3]) / 2 + 8
+    places = [point for line in screen.report["more"]["route"] for point in line]
+    place = at_pixel(center, per_pixel, right, down)
+    near = min(places, key=lambda point: reading.distance_m(point[:2], place))
+    if reading.distance_m(near[:2], place) > max(100, 40 * per_pixel):
+        return app.toast("Tap closer to the route", AMBER)
+    app.open_history("Time and place", place=tuple(near[:2]), log=(screen.report["started"], screen.report["ended"]))
 
 
 def alerts(ui, c, app, screen, box):
@@ -594,6 +629,8 @@ def alerts(ui, c, app, screen, box):
         c.put((right - 14, y + 25), clock_of(item["time"]), SMALL, MUTED, "rm")
         if item["rssi"] is not None:
             c.put((right - 66, y + 25), "%d dBm" % item["rssi"], VALUE, rssi_color(item["rssi"]), "rm")
+        if item["address"]:
+            ui.callback((x0, y, right, y + pitch - 8), lambda item=item: app.open_device(item["address"], "all", item["time"]))
     ui.scrollbar(c, screen, len(items), visible, first, first + visible * pitch - 8)
 
 
@@ -622,6 +659,7 @@ def networks(ui, c, app, screen, box):
             c.put((x1 - RAIL - 14, y + pitch / 2), count(row[1]), VALUE, TEXT, "rm")
         else:
             network_row(c, x0 + 6, x1 - RAIL, y, row, pitch)
+            to_history(ui, app, (x0 + 6, y, x1 - RAIL, y + pitch - 1), row)
     ui.scrollbar(c, screen, len(rows), visible, first + 6, first + 6 + visible * pitch)
 
 

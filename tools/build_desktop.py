@@ -26,7 +26,7 @@ def copy(source, destination, mode=0o644):
 def stage(destination):
     version = re.search(r'__version__ = "([0-9.]+)"', (ROOT / 'qmlite/__init__.py').read_text())[1]
     app = destination / "usr/lib/quartermaster-lite-desktop"
-    for source, relative in ((ROOT / "qmlite", "qmlite"), (ROOT / "qmradio", "qmradio"), (ROOT / "qmrecord", "qmrecord"), (ROOT / "qmreport", "qmreport"), (ROOT / "qmupdate", "qmupdate"), (CORE / "quartermaster", "vendor/Quartermaster/quartermaster")):
+    for source, relative in ((ROOT / "qmlite", "qmlite"), (ROOT / "qmradio", "qmradio"), (ROOT / "qmrecord", "qmrecord"), (ROOT / "qmreport", "qmreport"), (ROOT / "qmhistory", "qmhistory"), (ROOT / "qmupdate", "qmupdate"), (CORE / "quartermaster", "vendor/Quartermaster/quartermaster")):
         shutil.copytree(source, app / relative, ignore=shutil.ignore_patterns("__pycache__", "*.pyc", ".*"))
     for source, relative in ((ROOT / "LICENSE", "LICENSE"), (CORE / "LICENSE", "vendor/Quartermaster/LICENSE")):
         copy(source, app / relative)

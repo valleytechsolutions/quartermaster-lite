@@ -122,7 +122,7 @@ def test_no_position_and_an_empty_log(tmp_path):
 def test_a_tap_on_a_log_opens_its_report(app):
     app.open("Logs")
     app.compose()
-    rows = [box for box in targets(app, 64, 720) if box[2] - box[0] > 400]
+    rows = [box for box, name in app.lite.targets if name.startswith("TAP_")]
     tap(app, rows[0])
     assert isinstance(app.screen, pages.LogReport) and app.screen.tab == "Overview"
     sample_drive.read(app)

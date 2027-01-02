@@ -92,6 +92,7 @@ def main():
         sample_drive.match_tour()
         qm.tour(app, root, shot)
         sample_drive.tour(app, root, qm.NOW - 3600, shot)
+        sample_drive.history_tour(app, root, qm.NOW - 3600, shot)
     except Done:
         pass
     finally:

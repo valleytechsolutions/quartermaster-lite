@@ -20,6 +20,103 @@ ALERTS = (("flock", "Flock camera", "Flock-2F81", "70:C9:4E:10:20:30", -58, "Flo
           ("camera", "Camera", "IPC-GATE", "9C:8E:CD:01:02:03", -79, "Camera vendor address"))
 
 
+def spot(second, seconds):
+    """Where the made-up drive is."""
+    part = 2 * math.pi * second / seconds
+    bend = .16 * math.sin(5 * part) + .07 * math.sin(11 * part + 1)
+    return {"valid": True, "latitude": round(40.02 + (.021 + .008 * bend) * math.sin(part), 6),
+            "longitude": round(-75.1 + (.034 + .012 * bend) * math.cos(part) + .004 * math.sin(3 * part), 6),
+            "altitude": 30.0, "hdop": .8, "age_seconds": 0, "satellites": 11}
+
+
+PAST = (("BLE", "C0:11:22:33:44:01", "Sample AirPods Pro"), ("WIFI", "B8:27:EB:00:00:02", "Cove Coffee"),
+        ("BLE", "C0:11:22:33:44:03", "Sample Pixel Buds"), ("BLE", "C0:11:22:33:44:04", ""), ("WIFI", "B8:27:EB:00:00:05", "Harbor Guest"),
+        ("BT", "C0:11:22:33:44:06", "Sample Car Kit"), ("WIFI", "B8:27:EB:00:00:07", "Lighthouse 5G"), ("BLE", "C0:11:22:33:44:08", "Sample Tile"),
+        ("WIFI", "B8:27:EB:00:00:09", ""), ("BLE", "C0:11:22:33:44:0A", "Sample Galaxy Watch"), ("WIFI", "B8:27:EB:00:00:0B", "Spyglass"),
+        ("BLE", "C0:11:22:33:44:0C", "Sample Speaker"))
+
+
+def past(root, epoch, drives=5):
+    """Earlier drives on the same way, a day and some hours apart, that met the same devices again. Newest path first."""
+    (root / "logs").mkdir(parents=True, exist_ok=True)
+    paths = []
+    for drive in range(1, drives + 1):
+        start, seconds = epoch - drive * 93_600, 1500 + 120 * drive
+        path = wigle.new_log_path(root / "logs", start)
+        writer = wigle.WigleWriter(path, "13")
+        for second in range(0, seconds, 5):
+            here = spot(second, seconds)
+            for i, (kind, mac, name) in enumerate(PAST):
+                if (i + drive) % 5 == 0:
+                    continue                        # not around that day
+                there = spot(90 + i % 3 * 450 + i // 3 * 4, 1500)
+                away = math.hypot((here["latitude"] - there["latitude"]) * 111_195, (here["longitude"] - there["longitude"]) * 85_200)
+                if away < 160:
+                    device = {"mac": mac, "name": name, "channel": 6 + 30 * (i % 4 == 1), "frequency": 5180 if i % 4 == 1 else 2437,
+                              "capabilities": "[WPA2-PSK-CCMP][ESS]"} if kind == "WIFI" else {"mac": mac, "name": name}
+                    writer.write(kind, device, round(-48 - away / 4), here, start + second)
+        writer.close()
+        paths.append(path)
+    return paths
+
+
+def settle(app, seconds=20):
+    """Wait until History has read the logs and answered."""
+    until = time.monotonic() + seconds
+    while time.monotonic() < until:
+        app.compose()
+        app.step(0)
+        if app.history.idle() and not app._calls:
+            app.compose()
+            if app.history.idle() and not app._calls:
+                return
+        time.sleep(.01)
+    raise AssertionError("History did not finish")
+
+
+def history_tour(app, root, epoch, shot):
+    """Both searches, one device and the map, from made-up drives."""
+    past(root, epoch)
+    app.stale()
+    app.home()
+    app.open("Logs")
+    shot("history-from-logs")
+    app.open_history()
+    page = app.screen
+    settle(app)
+    shot("history-find")
+    page.choose(text="sample", kind="bluetooth")
+    settle(app)
+    shot("history-search")
+    page.choose(text="C0:11:22:33:44:01")
+    settle(app)
+    page.open_row(app)
+    settle(app)
+    shot("history-device")
+    app.screen.choose(index=1)
+    app.screen.others(app)
+    settle(app)
+    shot("history-time-and-place")
+    page = app.screen
+    page.choose(view="Times")
+    settle(app)
+    shot("history-times-here")
+    page.choose(view="Devices", at=page.at - 7200)
+    settle(app)
+    shot("history-nothing-then")
+    page.pick_time(app)
+    shot("history-when")
+    app.pop()
+    page.pick_place(app)
+    app.screen.index = 0
+    from quartermaster.ui.keys import Key
+    app.screen.handle(Key("ENTER"), app)
+    settle(app)
+    app.screen.zoom(8)
+    shot("history-map")
+    app.home()
+
+
 def write(root, epoch, networks=640, bluetooth=210, seconds=1580, seed=7):
     """Write the drive into root/logs and root/recon. Returns the path of its WiGLE log."""
     r, logs, recon = random.Random(seed), root / "logs", root / "recon"
@@ -29,11 +126,7 @@ def write(root, epoch, networks=640, bluetooth=210, seconds=1580, seed=7):
     writer = wigle.WigleWriter(path, "13")
 
     def fix(second):
-        part = 2 * math.pi * second / seconds
-        bend = .16 * math.sin(5 * part) + .07 * math.sin(11 * part + 1)
-        return {"valid": True, "latitude": round(40.02 + (.021 + .008 * bend) * math.sin(part), 6),
-                "longitude": round(-75.1 + (.034 + .012 * bend) * math.cos(part) + .004 * math.sin(3 * part), 6),
-                "altitude": 30.0, "hdop": .8, "age_seconds": 0, "satellites": 11}
+        return spot(second, seconds)
     heard = []
     for i in range(networks):
         band = r.choices(live.BANDS, (44, 44, 12))[0]

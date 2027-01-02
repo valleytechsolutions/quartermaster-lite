@@ -167,6 +167,7 @@ def main():
                 sample_drive.match_tour()
                 samples.tour(app, root, shot)
                 sample_drive.tour(app, root, samples.NOW - 3600, shot)
+                sample_drive.history_tour(app, root, samples.NOW - 3600, shot)
         finally:
             app.shutdown()
     print("Rendered Typix screens to", args.out)
