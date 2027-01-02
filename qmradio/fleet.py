@@ -107,6 +107,10 @@ class Radio:
         self.silent = 0
         self.carried, self.left_alone = False, None      # had a connection at the last look, and until when to wait
         self.harvests = 0
+        self.tunable, self.part = 0, 0.0      # channels it may use, and the share of them in the slice just ended
+
+    def rest(self, seconds):
+        self.gone.wait(seconds)
 
     def _read(self, name, default=""):
         try:
@@ -256,6 +260,7 @@ class TurboFleet:
                 return
             self.conductor.set_radio(radio.interface, wanted, duty, self.clock(),
                                      1.0 if radio.adapter.get("external") else BUILT_IN)
+        radio.tunable = len(wanted)
         if not wanted:
             radio.error = "Linux allows this radio no channels"
         elif radio.error.startswith("Linux allows"):
@@ -286,8 +291,9 @@ class TurboFleet:
                     self._note("Wi-Fi scan on %s" % radio.interface)
                 if troubles:
                     radio.gone.wait(min(3.0, 0.05 * 2 ** min(troubles, 6)))
-                elif self.interval or self.spacing.get(radio.interface):
-                    radio.gone.wait(self.interval + self.spacing.get(radio.interface, 0.0))
+                elif radio.part and (self.interval or self.spacing.get(radio.interface)):
+                    # Quartermaster asks for a pause after each sweep of every channel. A slice is a part of one.
+                    radio.rest((self.interval + self.spacing.get(radio.interface, 0.0)) * radio.part)
         finally:
             link.close()
 
@@ -315,6 +321,7 @@ class TurboFleet:
 
     def _turn(self, radio, link):
         """One slice. True when the radio did its work."""
+        radio.part = 0.0
         if self._reconnecting(radio):
             radio.gone.wait(0.25)
             return True
@@ -347,6 +354,7 @@ class TurboFleet:
         outcome = self.events.wait(index, token, min(MAX_WAIT, 3.0 + 0.4 * len(piece.freqs)), radio.gone)
         if outcome == "stopped":
             return True
+        radio.part = len(piece.freqs) / max(1, radio.tunable)
         seconds = boottime() - began
         networks, near = nl80211.heard(link, index, began - 0.02)
         ok = mine and outcome in ("done", "lost")
