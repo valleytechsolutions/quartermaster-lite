@@ -3,6 +3,7 @@
 from pathlib import Path
 import sqlite3
 import sys
+import threading
 import time
 
 import pytest
@@ -120,6 +121,49 @@ def test_only_changed_logs_are_read_and_deleted_ones_are_forgotten(kept, monkeyp
         out.write(before.__doc__ and "damaged,row\n")
     it.refresh([paths[0], paths[2]])
     assert read == [paths[0]] and it.ask("history", MAC)["device"]["times"] == 3
+
+
+def test_the_closest_time_holds_the_chosen_kind(kept):
+    it, _ = kept
+    day = START - 86400
+    assert it.ask("around", day - 4000, day - 3000, kind="all")["nearest"] == day
+    assert it.ask("around", START - 4000, START - 3000, kind="wifi")["nearest"] == START
+    assert it.ask("around", day - 4000, day - 3000, kind="wifi")["nearest"] == START - 2 * 86400 + 40
+    assert it.ask("around", START + 3000, START + 4000, kind="bluetooth")["nearest"] == day + 10
+
+
+def test_a_deleted_log_leaves_no_devices_behind_when_reading_is_stopped(kept):
+    it, paths = kept
+    paths.append(write(paths[0].parents[1], START + 9000, [(0, "BLE", "C0:00:00:00:00:10", "New", -60, 40.0, -75.0)]))
+    with pytest.raises(store.Canceled):
+        it.refresh([paths[0], *paths[2:]], lambda: True)
+    assert it.ask("find", "")["total"] == it.ask("totals")["devices"] == 2
+    assert it.ask("find", "car")["rows"] == []
+
+
+def test_one_unreadable_log_does_not_keep_the_others_out(tmp_path, monkeypatch):
+    paths, before = sample_drive.past(tmp_path, START, 3), store.rows
+
+    def rows(path):
+        if path == paths[0]:
+            raise store.csv.Error("field larger than field limit (131072)")
+        return before(path)
+    monkeypatch.setattr(store, "rows", rows)
+    it = store.Store(tmp_path)
+    assert [name for name, _ in it.refresh(paths)] == [paths[0].name]
+    assert it.ask("totals")["logs"] == 2
+
+
+def test_an_answer_is_of_one_moment_while_a_log_is_taken_out(kept, monkeypatch):
+    it, paths = kept
+    inside = it._inside
+
+    def and_then_it_is_deleted(*args):
+        yield from list(inside(*args))
+        it.refresh(paths[2:])
+    monkeypatch.setattr(it, "_inside", and_then_it_is_deleted)
+    day = START - 86400
+    assert macs(it.ask("around", day, day + 60)) == ["C0:00:00:00:00:09", MAC]
 
 
 def test_a_stopped_read_leaves_whole_logs_and_goes_on_later(tmp_path):
@@ -359,3 +403,39 @@ def test_no_logs_and_an_unknown_device(tmp_path, monkeypatch):
         press(app, "ENTER", "L", "DOWN")
     finally:
         app.shutdown()
+
+
+def test_a_late_answer_is_not_shown_for_another_question(app, monkeypatch):
+    """The answer of the first tab, given after the change to the second, stopped the page."""
+    app.open_history()
+    sample_drive.settle(app)
+    page, real, wait = app.screen, app.history.store.ask, threading.Event()
+    monkeypatch.setattr(app.history.store, "ask", lambda question, *args, **options:
+                        (question == "around" and wait.wait(10), real(question, *args, **options))[1])
+    page.choose(tab=pages.TABS[0], text="a")
+    app.compose()
+    until = time.monotonic() + 10
+    while not app.history.idle() and time.monotonic() < until:
+        time.sleep(.005)
+    page.choose(tab=pages.TABS[1])          # answered, but not given yet
+    app.compose()
+    app.step(0)
+    assert page.found is None
+    app.compose()
+    wait.set()
+    sample_drive.settle(app)
+    assert "logs" in page.found
+
+
+def test_the_same_search_is_done_again_after_a_page_without_a_question(app):
+    app.open_history()
+    sample_drive.settle(app)
+    page = app.screen
+    page.choose(tab=pages.TABS[0])
+    sample_drive.settle(app)
+    total = page.found["total"]
+    page.choose(tab=pages.TABS[1], at=None, place=None, log=None)
+    sample_drive.settle(app)
+    page.choose(tab=pages.TABS[0])
+    sample_drive.settle(app)
+    assert page.found["total"] == total
