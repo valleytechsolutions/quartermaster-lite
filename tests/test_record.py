@@ -248,6 +248,18 @@ def test_a_capture_starts_a_new_file_when_large_and_ends_when_the_card_is_full(t
     assert not (tmp_path / "early").exists()
 
 
+def test_no_packet_is_lost_between_two_files_and_a_strange_one_is_only_skipped(tmp_path, monkeypatch):
+    monkeypatch.setattr(capture, "MAX_BYTES", 600)
+    keep = capture.Capture(tmp_path, "test")
+    for number in range(12):
+        packet(keep)
+        if number == 4:
+            keep.take(sx1262.plan("US")[0], b"", -90, 5.0, None, NOW, None, "Packet", "sx1262")
+    keep.finish()
+    lines = [json.loads(line) for path in tmp_path.glob("*.lora.jsonl") for line in path.read_text().splitlines()]
+    assert sum(line["rec"] == "packet" for line in lines) == 12 and not keep.full
+
+
 # LoRaPipe
 class Board:
     """A serial port with a LoRaPipe board, or with MeshCore's plain command line."""
