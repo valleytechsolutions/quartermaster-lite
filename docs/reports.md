@@ -1,6 +1,6 @@
 # Wardrive reports
 
-Open **Logs** and tap a log. Its report opens, on Lite and on Typix. After a drive, **Open the report** on the
+Open **Logs** and tap a log. From 0.1.11 its report opens, on Lite and on Typix. After a drive, **Open the report** on the
 *Wardrive saved* page goes to the same place.
 
 The grade, the counts, the speeds and the first findings come from Quartermaster's own report, so they match the
