@@ -14,6 +14,7 @@ import qtypix
 qtypix.use_vendored()
 sys.path.insert(0, str(qtypix.VENDOR / "tools"))
 import render_screens as samples
+import sample_drive
 from quartermaster.alerts import tones
 from qtypix.app import TypixApp
 from qtypix.settings import ShortcutSettings, DeviceHealth
@@ -163,7 +164,9 @@ def main():
                     if isinstance(app.screen, Standby) and "W" in names:
                         press(app, "ENTER")
                 samples.press = press_typix
+                sample_drive.match_tour()
                 samples.tour(app, root, shot)
+                sample_drive.tour(app, root, samples.NOW - 3600, shot)
         finally:
             app.shutdown()
     print("Rendered Typix screens to", args.out)

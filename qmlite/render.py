@@ -18,6 +18,8 @@ from quartermaster.ui.screens.settings import Settings
 from quartermaster.ui.screens.wardrive import SECURITY_COLOR, gps_wait
 from qmupdate import page as update_page
 from qmupdate.page import Updates
+from qmreport import pages as report_pages
+from qmreport.screens import NATIVE as REPORTS
 
 SIZE = 720
 HEADER = 64
@@ -67,7 +69,7 @@ class LiteUI:
         if isinstance(screen, screens.Home):
             return True
         if isinstance(screen, (Settings, radio_screens.RadioMenu, homewifi.HomeWifi, screens.Hardware, Picker, audio.Speakers, keyboard.Controls,
-                               Updates) + controls.NATIVE):
+                               Updates) + controls.NATIVE + REPORTS):
             return True
         if isinstance(screen, recon_screens.Recon):
             return True
@@ -602,6 +604,8 @@ class LiteUI:
                 keyboard.render(self, c)
             elif isinstance(screen, Updates):
                 update_page.paint(self, c, app, screen, (22, 86, 698, 690))
+            elif isinstance(screen, REPORTS):
+                report_pages.paint(self, c, app, screen, (16, 76, 704, 708))
             else:
                 self.drive_page(c, app, screen, app.drive.status())
             self.message(c, app, banners)
