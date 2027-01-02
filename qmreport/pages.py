@@ -22,7 +22,7 @@ from quartermaster.ui.screens.report import CLASS_COLOR, GRADE_COLOR, LEVEL_COLO
 from quartermaster.ui.screens.uploads import headline
 
 from qmlite import live
-from qmreport import reading
+from qmreport import held, reading
 from qmreport.screens import VIEWS, LogReport, clock_of, span
 
 GAP = 10
@@ -110,6 +110,20 @@ def nothing(c, box, title, detail, color=MUTED, icon="folder"):
 
 # --- Logs -------------------------------------------------------------------------------------------------------
 
+TABS = dict(TYPE_NAMES, mesh="LoRa")
+EMPTY = {"aircraft": ("No aircraft logs yet", "Open Radio, then Aircraft. What it hears is saved here when you leave it, and "
+                      "every hour. A wardrive saves its aircraft too."),
+         "mesh": ("No LoRa logs yet", "Open Radio, then LoRa. The nodes it hears are saved here when you leave it, and every "
+                  "hour. A wardrive saves its nodes too.")}
+
+
+def upload_listed(app, files):
+    """Send the finished logs of one tab."""
+    names = [name for entry in files if not (entry["active"] or entry.get("local")) for name in drives.names(entry)]
+    if names:
+        app.upload_now(names)
+
+
 def logs(ui, c, app, screen, box):
     """Every saved log, what it holds and where it went. A tap opens its report."""
     x0, y0, x1, y1 = box
@@ -118,32 +132,46 @@ def logs(ui, c, app, screen, box):
 
     def choose(kind):
         screen.__init__(kind)
-    chips(ui, c, x0, y0, [(kind, TYPE_NAMES[kind]) for kind in LOG_TYPES], screen.kind, choose)
-    if screen.kind == "all" and any(not entry.get("local") for entry in files):
-        button(ui, c, (x1 - 128, y0, x1, y0 + 42), "Upload all", lambda: press(app, screen, "U"))
+    chips(ui, c, x0, y0, [(kind, TABS[kind]) for kind in LOG_TYPES], screen.kind, choose)
+    listens = screen.kind in ("aircraft", "mesh")
+    if any(not entry.get("local") for entry in files):
+        button(ui, c, (x1 - 128, y0, x1, y0 + 42), "Upload all", (lambda: press(app, screen, "U")) if screen.kind == "all" else
+               lambda: upload_listed(app, files))
     words, color = headline(status, app.uploader.clock(), "Tap Upload all")
+    saved_keys = app.accounts()
+    if files and screen.kind != "all" and status["keys"] and not status["current"] and not status.get("queue_error"):
+        # The line above counts every log. A tab counts its own.
+        waiting = sum("waiting" in drive_marks(app, entry, saved_keys).values() for entry in files
+                      if not (entry["active"] or entry.get("local")))
+        words, color = many(len(files), "log") + ("  ·  %s waiting to upload" % count(waiting) if waiting else ""), \
+            AMBER if waiting else MUTED
     c.text((x0 + 4, y0 + 66), words, BODY, color, width=x1 - x0 - 120, anchor="lm")
     c.put((x1 - 2, y0 + 66), "Automatic" if status["auto"] else "Manual", SMALL, MUTED, "rm")
     first = y0 + 88
     if not files:
-        nothing(c, (x0, first, x1, y1), *screen.empty_words())
+        nothing(c, (x0, first, x1, y1), *(EMPTY.get(screen.kind) or screen.empty_words()))
         return
     pitch = 76
     screen.VISIBLE = visible = (y1 - first + 8) // pitch
     screen.clamp(len(files), visible)
-    saved_keys = app.accounts()
+    driven = held.wardrives(app.log_files())
+    services = [service for service in uploads.SERVICES if not listens or service != "wigle"]      # it takes neither
     for offset, entry in enumerate(files[screen.top:screen.top + visible]):
         index, y = screen.top + offset, first + offset * pitch
         selected = index == screen.index
         row = (x0, y, x1 - RAIL, y + pitch - 8)
         live.card(c, row, GOLD if selected else None, selected, radius=12, weight=1)
-        kind, icon, tint = ("Aircraft", "plane", CYAN) if entry.get("aircraft") else ("Mesh", "mesh", GREEN) \
+        kind, icon, tint = ("Aircraft", "plane", CYAN) if entry.get("aircraft") else ("LoRa", "mesh", GREEN) \
             if entry.get("mesh") else ("Local only", "folder", AMBER) if entry.get("local") else ("Wi-Fi / BT", "wifi", GOLD)
         live.icon(c, icon, x0 + 18, y + 19, 30, tint)
         c.put((x0 + 66, y + 23), when(entry["epoch"]), font("bold", 20), TEXT, "lm")
         parts = len(drives.parts(entry))
-        detail = kind + "  ·  " + size_text(entry["size"]) + ("  ·  %d parts" % parts if parts > 1 else "")
-        c.put((x0 + 66, y + 48), detail, SMALL, MUTED, "lm")
+        if entry.get("aircraft") or entry.get("mesh"):
+            detail = held.words(app, entry, driven, listens)
+        else:
+            detail = kind + "  ·  " + size_text(entry["size"]) + ("  ·  %d parts" % parts if parts > 1 else "")
+        c.text((x0 + 66, y + 48), detail, SMALL, tint if listens else MUTED,
+               width=x1 - RAIL - 40 - 92 * len(services) - x0 - 66, anchor="lm")
         right = x1 - RAIL - 40
         if entry["active"]:
             live.tag(c, (right - 110, y + 20, right, y + 48), "Recording", RED, CAPTION)
@@ -151,7 +179,7 @@ def logs(ui, c, app, screen, box):
             c.put((right, y + 34), "Never uploaded", SMALL, MUTED, "rm")
         else:
             marks = drive_marks(app, entry, saved_keys)
-            for service in reversed(uploads.SERVICES):
+            for service in reversed(services):
                 name, mark = accounts.SERVICE_NAMES[service], marks[service]
                 said, ink = MARKS.get(mark, ("–" if mark == "none" else "No key", FAINT))
                 c.put((right, y + 23), name, CAPTION, MUTED if mark in MARKS else FAINT, "rm")
