@@ -18,6 +18,8 @@ from quartermaster.ui.screens.settings import Settings
 from quartermaster.ui.screens.wardrive import SECURITY_COLOR, gps_wait
 from qmupdate import page as update_page
 from qmupdate.page import Updates
+from qmhistory import pages as history_pages
+from qmhistory.screens import NATIVE as HISTORY
 from qmreport import pages as report_pages
 from qmreport.screens import NATIVE as REPORTS
 
@@ -69,7 +71,7 @@ class LiteUI:
         if isinstance(screen, screens.Home):
             return True
         if isinstance(screen, (Settings, radio_screens.RadioMenu, homewifi.HomeWifi, screens.Hardware, Picker, audio.Speakers, keyboard.Controls,
-                               Updates) + controls.NATIVE + REPORTS):
+                               Updates) + controls.NATIVE + REPORTS + HISTORY):
             return True
         if isinstance(screen, recon_screens.Recon):
             return True
@@ -83,6 +85,12 @@ class LiteUI:
 
     def callback(self, box, callback):
         name = "ACTION_%x_%d" % (id(self.view), len(self.callbacks))
+        self.callbacks[name] = callback
+        self.target(box, name)
+
+    def spot(self, box, callback):
+        """A map: callback(x, y) gets the pixel that was tapped."""
+        name = "SPOT_%x_%d" % (id(self.view), len(self.callbacks))
         self.callbacks[name] = callback
         self.target(box, name)
 
@@ -606,6 +614,8 @@ class LiteUI:
                 keyboard.render(self, c)
             elif isinstance(screen, Updates):
                 update_page.paint(self, c, app, screen, (22, 86, 698, 690))
+            elif isinstance(screen, HISTORY):
+                history_pages.paint(self, c, app, screen, (16, 76, 704, 708))
             elif isinstance(screen, REPORTS):
                 report_pages.paint(self, c, app, screen, (16, 76, 704, 708))
             else:
@@ -900,6 +910,12 @@ class LiteUI:
                 callback = self.callbacks.get(key.name)
                 if self.view is app.screen and callback:
                     callback()
+                    app.dirty = True
+                continue
+            if key.name.startswith("SPOT_"):
+                callback = self.callbacks.get(key.name)
+                if self.view is app.screen and callback and "," in key.char:
+                    callback(*map(int, key.char.split(",")))
                     app.dirty = True
                 continue
             if key.name.startswith("TAP_"):

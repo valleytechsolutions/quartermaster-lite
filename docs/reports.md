@@ -36,6 +36,9 @@ Typix shows the same pages at 1024 × 768:
 
 ![The overview on Typix](screens/report-typix.png)
 
+Tap a network, a Bluetooth device or an alert to see every other time and place it was heard, in any log. Tap the map on
+**Drive** to list what was heard at that spot. Both open [History](history.md).
+
 ## Keys
 
 **Left** and **Right** change the page, **Up** and **Down** scroll. On Networks, **V** shows the next list and **S**

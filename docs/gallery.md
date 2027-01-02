@@ -40,7 +40,7 @@ The displayed adapter names, bands, networks, addresses and GPS values are fixtu
 | :---: | :---: |
 | [![Totals, channels by band, radios and the devices heard last](screens/wardrive.png)](screens/wardrive.png) | [![Sample log list with an example upload error](screens/logs.png)](screens/logs.png) |
 
-A tap on a log opens its [report](reports.md).
+A tap on a log opens its [report](reports.md). The field above the logs opens [History](history.md).
 
 The saved log example includes an upload error so you can see how Lite presents a status message. The counts and dates are illustrative.
 

@@ -38,7 +38,7 @@ def test_a_tap_on_a_log_opens_its_report_and_every_page(app):
     app.open("Logs")
     app.compose()
     assert app.lite.section(app) == "Logs"
-    tap(app, next(box for box, _ in app.lite.targets if box[0] > 200 and box[2] - box[0] > 500))
+    tap(app, next(box for box, name in app.lite.targets if name.startswith("TAP_")))
     screen = app.screen
     assert isinstance(screen, pages.LogReport)
     sample_drive.read(app)

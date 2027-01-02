@@ -17,6 +17,8 @@ from qtypix.shortcuts import KEYS, SYMBOLS
 from qmupdate import page as update_page
 from qmupdate.page import Updates
 from qmlite import alert_view
+from qmhistory import pages as history_pages
+from qmhistory.screens import NATIVE as HISTORY
 from qmreport import pages as report_pages
 from qmreport.screens import NATIVE as REPORTS
 
@@ -55,7 +57,7 @@ class TypixUI(LiteUI):
         return isinstance(screen, (screens.Home, screens.Wardrive, recon_screens.Recon, Standby, Settings, Picker,
                                    screens.Hardware, radio_screens.RadioMenu, RadioAssignments, HomeWifi, MySounds,
                                    ShortcutSettings, DeviceHealth, Updates)
-                          + controls.NATIVE + REPORTS) and not getattr(screen, "lora_only", False)
+                          + controls.NATIVE + REPORTS + HISTORY) and not getattr(screen, "lora_only", False)
 
     def button(self, c, box, label, action, selected=False, icon=None):
         live.card(c, box, GOLD if selected else None, selected, radius=12)
@@ -189,6 +191,8 @@ class TypixUI(LiteUI):
         elif isinstance(screen, Updates):
             self.heading(c, "Updates", "Quartermaster Typix from GitHub. Nothing is installed until you say so.")
             update_page.paint(self, c, app, screen, (LEFT, 172, RIGHT, 728))
+        elif isinstance(screen, HISTORY):
+            history_pages.paint(self, c, app, screen, PANE)
         elif isinstance(screen, REPORTS):
             report_pages.paint(self, c, app, screen, PANE)
         elif isinstance(screen, screens.Hardware):

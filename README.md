@@ -38,7 +38,7 @@ The source also offers experimental [HackRF / PortaPack HRF aircraft reception](
 
 Version 0.1.10 shares every permitted channel between all Wi-Fi radios, keeps Bluetooth listening all the time, applies your country to Linux so that 6 GHz is scanned, and shows each band in its own color. [How scanning works](docs/wardriving.md) lists what was measured and what still needs a real drive.
 
-Tap a log to open its [wardrive report](docs/reports.md): the security grade, every channel, the route, the alerts and every network. Aircraft and mesh logs have one too.
+Tap a log to open its [wardrive report](docs/reports.md): the security grade, every channel, the route, the alerts and every network. Aircraft and mesh logs have one too. [Search every log](docs/history.md) for one device, or for everything heard at one time and place.
 
 Aircraft and LoRa mesh nodes are saved for WDGWars and Wardrift in a wardrive and on their own screens, and LoRa boards with Kismet's LoRaPipe firmware work too. [Recording aircraft and LoRa](docs/recording.md) explains the files and settings.
 
