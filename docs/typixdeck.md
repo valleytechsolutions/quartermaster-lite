@@ -1,14 +1,14 @@
-# Quartermaster Typix 0.1.9 — preview 1
+# Quartermaster Typix 0.1.10 — preview 1
 
 Quartermaster Typix is an application for the **standard TypixDeck**, with a native
 1024×768 interface and the pinned Quartermaster 1.5.19 collection core. The 0.1.5 preview
 was checked on a TypixDeck CM4 running the manufacturer's Debian 13 desktop,
 with a USB GPS and an ALFA MT7921U tri-band adapter. CM5 and other OS combinations
 still need physical acceptance, and so do the scanner and the interface that are new in
-0.1.9: they were tested with simulated radios and displays only. This is an application package for a working Typix
+0.1.10: they were tested with simulated radios and displays only. This is an application package for a working Typix
 desktop, not a flashable OS image.
 
-**[Download the Typix 0.1.9 preview](https://github.com/valleytechsolutions/quartermaster-lite/releases/tag/v0.1.9-typix-preview.1)** ·
+**[Download the Typix 0.1.10 preview](https://github.com/valleytechsolutions/quartermaster-lite/releases/tag/v0.1.10-typix-preview.1)** ·
 [Copy-ready installation instructions](typix-install.md)
 
 Use the package named **quartermaster-typix**. The Hackberry image and the
@@ -54,18 +54,18 @@ services installed. The application package does not replace the OS, kernel, boo
 configuration, keyboard firmware or ESP32 firmware.
 
 1. Save any active drive and quit Quartermaster before upgrading.
-2. Download `quartermaster-typix_0.1.9.preview1_all.deb` and `SHA256SUMS.txt` from
-   the [Typix release](https://github.com/valleytechsolutions/quartermaster-lite/releases/tag/v0.1.9-typix-preview.1).
+2. Download `quartermaster-typix_0.1.10.preview1_all.deb` and `SHA256SUMS.txt` from
+   the [Typix release](https://github.com/valleytechsolutions/quartermaster-lite/releases/tag/v0.1.10-typix-preview.1).
 3. In a terminal in the download folder, verify and install:
 
    ```sh
    sha256sum --check SHA256SUMS.txt &&
-   sudo apt install ./quartermaster-typix_0.1.9.preview1_all.deb &&
+   sudo apt install ./quartermaster-typix_0.1.10.preview1_all.deb &&
    sudo quartermaster-typix-setup-user "$USER"
    ```
 
 4. On first installation, log out of the desktop and log back in to apply group
-   membership. Check `quartermaster-typix --version`; it should report Typix 0.1.9
+   membership. Check `quartermaster-typix --version`; it should report Typix 0.1.10
    with Quartermaster 1.5.19.
 5. Open **Quartermaster Typix** from the application menu. It opens full screen; the
    launcher also offers **Open in a window**. The command is `quartermaster-typix`;
@@ -253,6 +253,7 @@ the existing log flush and radio restoration finish. It has no artificial delay 
 percentage. Low-battery warnings keep their existing priority.
 
 Alert categories, tones, volume and evidence requirements remain saved configuration.
+Besides Quartermaster's own tones there is **Rangers**: six quick communicator beeps, a short recording.
 The sound preview plays a tone without fabricating a detection or log entry.
 
 ## Manufacturer references

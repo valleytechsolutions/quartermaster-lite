@@ -50,10 +50,11 @@ def main(argv=None):
     from qmlite import desktop
     desktop.configure()
     from quartermaster.system import config, power
-    from qmlite import battery, preferences
+    from qmlite import alert_tones, battery, preferences
     from qmrecord import options, pipe
     from qmupdate import page as update_page
     options.install()
+    alert_tones.install()
     battery.install(power)
     cfg = preferences.load()
     update_page.remember(cfg, config)
